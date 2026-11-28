@@ -29,6 +29,7 @@ test('live captions: words appear while someone is still talking, then settle in
   const log = page.getByRole('log', { name: 'Live captions' });
   await expect(log.getByText('So in pure', { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(log.getByText('So in pure water, the cell swells.')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Live', { exact: true })).toBeVisible(); // the student can see which caption mode runs
   await expect(log.getByText('So in pure', { exact: true })).toHaveCount(0); // replaced, not duplicated
   expect(setup.model).toContain('gemini-3.5-transcribe-live');
   expect(uploads.length).toBe(0);
@@ -83,6 +84,7 @@ test('Live dropping mid-session: the words it never captioned are uploaded as cl
   await page.getByRole('button', { name: 'Start live captions' }).click();
   await expect(page.getByRole('log', { name: 'Live captions' }).getByText('The lab meets Thursday.')).toBeVisible({ timeout: 25_000 });
   expect(uploads.length).toBeGreaterThan(0);
+  await expect(page.getByText('Backup', { exact: true })).toBeVisible();
 });
 
 test('the line being spoken stays in view as it grows, even when no new line is added', async ({ page }) => {

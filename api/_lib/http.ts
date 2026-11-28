@@ -1,4 +1,4 @@
-import { InputError } from './assistant.js';
+import { InputError, ModelError } from './assistant.js';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -26,6 +26,7 @@ export function handle(limitBytes: number, run: (body: any) => Promise<unknown>,
       return json(200, await run(body));
     } catch (error) {
       if (error instanceof InputError) return json(400, { error: error.message });
+      if (error instanceof ModelError) return json(502, { error: error.message });
       console.error(error instanceof Error ? error.message : error);
       // Gemini's free tier counts requests per minute and per day; say so instead of a vague failure.
       if ((error as { status?: number })?.status === 429)

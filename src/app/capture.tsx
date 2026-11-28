@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { ActionSheet, Banner, Button, Choice, formatTime, Icon, RecordButton, spokenTime, Switch, Waveform } from '../components/ui';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ActionSheet, Banner, Button, Choice, formatTime, Icon, RecordButton, spokenTime, Switch, Tabs, tabPanelProps, Waveform } from '../components/ui';
 import { Page, useImmersive } from './shell';
 import { MISSED, useCapture } from '../capture/use-capture';
 import { preloadLive } from '../capture/live';
+import { cueFlags, flagged } from '../capture/cues';
+import { askLiveNotes, LiveNotes, type LivePoint } from '../ai/live-notes';
 import { usePreferences } from '../settings/use-preferences';
 import { presetNames, type Preset } from '../settings/caption-style';
 import { modeClasses, modeIcons, modeInfo, modes, type Mode } from '../notes/modes';
@@ -35,6 +37,29 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
   const live = cap.phase === 'listening';
   const captions = cap.captions;
   const spoken = captions.filter(c => c.text !== MISSED);
+  // Running notes while people speak (only when AI notes are allowed), beside the captions.
+  const [view, setView] = useState<'Captions' | 'Notes'>('Captions');
+  const [points, setPoints] = useState<LivePoint[]>([]);
+  const [seenPoints, setSeenPoints] = useState(0);
+  const base = useId().replace(/:/g, '');
+  const liveNotes = useRef<LiveNotes | null>(null);
+  const modeNow = useRef(mode);
+  modeNow.current = mode;
+  useEffect(() => {
+    if (!allowAI || !capturing) return;
+    liveNotes.current ??= new LiveNotes(req => askLiveNotes(modeNow.current, req), setPoints);
+    const spokenFinal = cap.transcript.final.filter(c => c.text !== MISSED);
+    if (cap.phase === 'paused') liveNotes.current.flush(spokenFinal); else liveNotes.current.update(spokenFinal);
+  }, [cap.transcript.final, cap.phase, allowAI, capturing]);
+  useEffect(() => { if (view === 'Notes') setSeenPoints(points.length); }, [view, points.length]);
+  // "This will be on the test": found in each finished line as it arrives, plus what live notes call important.
+  const flags = useMemo(() => [...cueFlags(cap.transcript.final), ...points.filter(p => p.important && p.at != null).map(p => p.at!)],
+    [cap.transcript.final, points]);
+  const flagCount = useRef(0);
+  useEffect(() => {
+    if (flags.length > flagCount.current) setSaid('Flagged as important: the speaker said this matters.');
+    flagCount.current = flags.length;
+  }, [flags.length]);
   useImmersive(capturing);
 
   // Follow the newest words, including the line still being spoken as it grows. An instant jump:
@@ -77,7 +102,7 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
       // Captions still on their way get up to 5 s; then saving goes ahead with what arrived.
       const final = await cap.settle(5000);
       if (!final.some(c => c.text !== MISSED)) { setSaveError('No speech was captured, so there’s nothing to save.'); lock.current = false; setSaving(false); return; }
-      await onSave({ id: String(date), startedAt: date, durationMs: cap.elapsed, mode, allowAI, captions: final, marks,
+      await onSave({ id: String(date), startedAt: date, durationMs: cap.elapsed, mode, allowAI, captions: final, marks, flags: [...new Set(flags)].sort((a, b) => a - b),
         title: title.trim() || mode + ' · ' + new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
     } catch {
       setSaveError('Couldn’t save in this browser. Your captions are still here. Try again.');
@@ -121,20 +146,33 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
     <header className="live-head">
       <span className={'status ' + cap.phase}>
         <span className="dot" aria-hidden="true" /><span role="status">{status}</span>
+        {live && cap.via !== 'connecting' && <span className="via" title={cap.via === 'live' ? 'Words stream as they are spoken' : 'Live captions are unavailable; captions arrive every few seconds'}>
+          {cap.via === 'live' ? 'Live' : 'Backup'}</span>}
         <span className="elapsed tabular" aria-hidden="true">{formatTime(cap.elapsed)}</span>
         <span className="visually-hidden" role="timer">Elapsed {spokenTime(cap.elapsed)}</span>
       </span>
       <h1 className="live-title"><span>{title.trim() || 'Untitled session'}</span><span className="live-mode">{mode}</span></h1>
       <Button kind="secondary" size="sm" onClick={leave}>Done</Button>
+      {allowAI && <div className="live-views"><Tabs label="Live view" base={base} values={['Captions', 'Notes'] as const} selected={view} onChange={setView}
+        counts={{ Notes: points.length - seenPoints }} names={{ Notes: points.length > seenPoints ? 'Notes, new' : 'Notes' }} /></div>}
     </header>
     {prefs.announce && <p className="visually-hidden" aria-live="polite">{cap.transcript.final.filter(c => c.text !== MISSED).at(-1)?.text}</p>}
     <p className="visually-hidden" aria-live="assertive">{said}</p>
-    <div className="transcript-live" ref={list} tabIndex={0} role="log" aria-label="Live captions"
+    {allowAI && view === 'Notes' && <div className="transcript-live live-notes" {...tabPanelProps(base, 'Notes')}>
+      {!points.length ? <p className="live-hint">Notes appear every few minutes while people speak.</p>
+        : <ol className="live-points">{points.map((p, i) => <li key={i}>
+          {p.at != null && <span className="cap-time tabular" aria-label={spokenTime(p.at)}>{formatTime(p.at)}</span>}
+          <span>{p.important && <span className="cue-chip">Important</span>}{p.text}</span>
+        </li>)}</ol>}
+    </div>}
+    <div className="transcript-live" ref={list} tabIndex={0} role="log" aria-label="Live captions" hidden={allowAI && view === 'Notes'}
+      id={allowAI ? base + '-panel-Captions' : undefined}
       onScroll={e => { const el = e.currentTarget; const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd !== follow) setFollow(atEnd); }}>
       {!captions.length && !cap.pending && <p className="live-hint">{stopped ? 'No speech was captured.' : 'Captions appear as people speak.'}</p>}
       {captions.map((line, i) => line.text === MISSED
         ? <p key={i} className="missed"><Icon name="alert" size={18} />Missed audio</p>
-        : <p key={i} className={'caption' + (i === captions.length - 1 ? ' newest settle' : i < captions.length - 2 ? ' settled' : ' recent') + (marked(line.at) ? ' marked' : '')}>
+        : <p key={i} className={'caption' + (i === captions.length - 1 ? ' newest settle' : i < captions.length - 2 ? ' settled' : ' recent') + (marked(line.at) ? ' marked' : '') + (flagged(line.at, flags) ? ' flagged' : '')}>
+          {i < cap.transcript.final.length && flags.includes(line.at) && <span className="cue-chip">Important</span>}
           {marked(line.at) && <span className="cap-mark"><Icon name="mark" size={18} fill /><span className="visually-hidden">Marked: </span></span>}
           {prefs.timestamps && <span className="cap-time tabular">{formatTime(line.at)}</span>}{line.text}</p>)}
       {cap.pending > 0 && <p className="caption typing" aria-hidden="true"><i /><i /><i /></p>}
@@ -142,7 +180,7 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
     {!follow && <button type="button" className="jump" onClick={() => setFollow(true)}><Icon name="down" size={18} bold />Jump to live</button>}
     <footer className="live-dock">
       {!!(saveError || (cap.error && stopped)) && <Banner>{saveError || cap.error}</Banner>}
-      {!!said && <p className="toast" aria-hidden="true"><Icon name="mark" size={18} fill />Marked</p>}
+      {said.startsWith('Moment marked') && <p className="toast" aria-hidden="true"><Icon name="mark" size={18} fill />Marked</p>}
       <Waveform level={cap.level} active={live} />
       <div className="live-controls">
         <button type="button" className="round-btn" onClick={() => setStyling(true)} aria-label="Caption style"><Icon name="textformat" size={24} /><span aria-hidden="true">Style</span></button>

@@ -1,16 +1,19 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { ActionSheet, Banner, Button, formatDate, formatTime, Icon, Spinner, spokenTime, Tabs, tabPanelProps, type SheetAction } from '../components/ui';
 import { Page } from './shell';
 import { ModeBadge } from './session-row';
 import { ask } from '../ai/client';
 import type { NoteJob } from '../ai/use-notes';
 import { MISSED } from '../capture/use-capture';
-import { blankDoc, notesToDoc } from '../notes/doc';
+import { blankDoc, docToHtml, notesToDoc } from '../notes/doc';
+import { ErrorBoundary } from '../components/error-boundary';
+import { lazyRetrying } from '../util/lazy-retry';
+import { flagged, flagsOf } from '../capture/cues';
 import { copyRich, downloadDocx, downloadText } from '../notes/export';
 import { modeInfo, templates } from '../notes/modes';
 import type { Answer, DocNode, Session } from '../types';
 
-const DocEditor = lazy(() => import('../components/doc-editor'));
+const DocEditor = lazyRetrying(() => import('../components/doc-editor'));
 type Tab = 'Notes' | 'Transcript' | 'Ask';
 type Exchange = { question: string; answer?: Answer; error?: string };
 
@@ -141,9 +144,16 @@ function NotesPanel({ session, job, auto, onSave, onSource, onGenerate, onRewrit
       {session.allowAI && session.notes && <Button kind="quiet" size="sm" icon="sparkle" disabled={job?.busy} onClick={onRewrite}>{job?.busy ? 'Rewriting…' : 'Rewrite'}</Button>}
     </div>
     {!!job?.error && <Banner>{job.error}</Banner>}
-    <Suspense fallback={<p className="working" role="status"><Spinner />Opening the editor…</p>}>
-      <DocEditor doc={session.doc} label={'Notes for ' + session.title} onChange={onSave} onSource={onSource} />
-    </Suspense>
+    <ErrorBoundary fallback={retry => <>
+      <Banner>Couldn’t open the notes editor. Check your connection.</Banner>
+      <Button kind="secondary" size="sm" onClick={() => { DocEditor.reset(); retry(); }}>Try again</Button>
+      {/* The notes are saved; show them read-only so they're never hidden behind a failed download. */}
+      <div className="doc-body" dangerouslySetInnerHTML={{ __html: docToHtml(session.doc!) }} />
+    </>}>
+      <Suspense fallback={<p className="working" role="status"><Spinner />Opening the editor…</p>}>
+        <DocEditor doc={session.doc} label={'Notes for ' + session.title} onChange={onSave} onSource={onSource} />
+      </Suspense>
+    </ErrorBoundary>
   </article>;
 
   if (job?.busy || (auto && !job)) return <div className="writing" role="status">
@@ -173,6 +183,7 @@ function TranscriptPanel({ session, focusAt, onFocused }: { session: Session; fo
   const list = useRef<HTMLOListElement>(null);
   const [flash, setFlash] = useState(-1);
   const marked = (at: number) => (session.marks ?? []).some(m => at <= m + 1500 && at >= m - 12_000);
+  const flags = flagsOf(session);
   useEffect(() => {
     if (focusAt == null) return;
     let index = 0;
@@ -187,8 +198,9 @@ function TranscriptPanel({ session, focusAt, onFocused }: { session: Session; fo
   }, [focusAt]);
   if (!session.captions.length) return <p className="empty-detail">No speech was captured.</p>;
   return <ol className="transcript" ref={list}>
-    {session.captions.map((line, i) => <li key={i} tabIndex={-1} className={(marked(line.at) ? 'marked' : '') + (flash === i ? ' flash' : '')}>
+    {session.captions.map((line, i) => <li key={i} tabIndex={-1} className={(marked(line.at) ? 'marked' : '') + (flagged(line.at, flags) ? ' flagged' : '') + (flash === i ? ' flash' : '')}>
       <span className="cap-time tabular" aria-label={spokenTime(line.at)}>{formatTime(line.at)}</span>
+      {flags.includes(line.at) && <span className="cue-chip">Important</span>}
       {line.text === MISSED ? <span className="missed"><Icon name="alert" size={16} />Missed audio</span>
         : <span className="caption-text">{marked(line.at) && <span className="cap-mark"><Icon name="mark" size={16} fill /><span className="visually-hidden">Marked: </span></span>}{marked(line.at) ? <span className="mk">{line.text}</span> : line.text}</span>}
     </li>)}

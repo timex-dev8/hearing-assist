@@ -3,11 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { Redirect, Route, Switch } from 'wouter';
 import { PreferencesProvider } from './settings/use-preferences';
 import { Landing } from './landing/landing';
+import { AppCrashed, ErrorBoundary } from './components/error-boundary';
+import { retrying } from './util/lazy-retry';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/ui.css';
 
-const AppRoot = lazy(() => import('./app/app'));
+const AppRoot = lazy(retrying(() => import('./app/app')));
 const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
 function Root() {
@@ -21,4 +23,4 @@ function Root() {
   </Switch>;
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><PreferencesProvider><Root /></PreferencesProvider></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><ErrorBoundary fallback={retry => <AppCrashed retry={retry} />}><PreferencesProvider><Root /></PreferencesProvider></ErrorBoundary></StrictMode>);

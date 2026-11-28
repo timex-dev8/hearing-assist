@@ -4,6 +4,7 @@ import type { Caption } from '../types';
 import { MicError, Recorder, type Clip } from './recorder';
 import { LiveTranscriber, liveUpdate, type LiveMessage } from './live';
 
+export type Route = 'connecting' | 'live' | 'clips';
 export type Phase = 'ready' | 'starting' | 'listening' | 'stopping' | 'paused';
 export const MISSED = '[missed audio]';
 const QUIET = 0.004; // clips that never get louder than this are skipped as silence
@@ -66,7 +67,9 @@ export function useCapture() {
   const mounted = useRef(true);
   const wakeLock = useRef<WakeLockSentinel | undefined>(undefined);
   // Live streaming first; short clips if Gemini Live can't be reached.
-  const route = useRef<'connecting' | 'live' | 'clips'>('connecting');
+  const route = useRef<Route>('connecting');
+  const [via, setVia] = useState<Route>('connecting'); // shown on screen: Live or Backup
+  function setRoute(next: Route) { route.current = next; if (mounted.current) setVia(next); }
   const early = useRef<Clip[]>([]);   // clips made while Live is still connecting
   const held = useRef<Clip[]>([]);    // recent clips while Live works, for a mid-session fallback
   const heardTo = useRef(0);          // recording position Live had captioned up to
@@ -110,9 +113,11 @@ export function useCapture() {
   function uploadUnheard() {
     for (const clip of held.current.splice(0)) if (clip.offsetMs + clip.durationMs > heardTo.current) enqueue(clip);
   }
-  function fallBackToClips() {
+  function fallBackToClips(why: string) {
+    // Visible in Safari's Web Inspector, so a phone that never gets Live can be diagnosed.
+    console.warn('Live captions unavailable, using clips:', why);
     keepPartial();
-    route.current = 'clips';
+    setRoute('clips');
     void live.current?.stop(0); // a session that opens late mustn't hold one of the few free live slots
     live.current = undefined;
     for (const clip of early.current.splice(0)) enqueue(clip);
@@ -169,7 +174,7 @@ export function useCapture() {
     if (route.current === 'connecting') {
       // Stopped before Live answered: close it, and send the audio so far as clips, so nothing is lost.
       void stream?.stop(0);
-      fallBackToClips();
+      fallBackToClips('stopped before Live connected');
     } else if (stream && route.current === 'live') {
       live.current = undefined;
       draining.current = stream;
@@ -202,12 +207,12 @@ export function useCapture() {
     heardTo.current = recorded.current;
     const stream: LiveTranscriber = new LiveTranscriber({
       onMessage: m => handle(m),
-      onFail: () => { if (live.current === stream) fallBackToClips(); },
+      onFail: () => { if (live.current === stream) fallBackToClips('the live connection kept dropping'); },
       onBreak: () => { if (live.current === stream) keepPartial(); },
     });
     const handle = liveMessages(stream);
     live.current = stream;
-    route.current = 'connecting';
+    setRoute('connecting');
     const rec = new Recorder({
       onClip,
       onFrame: frame => { if (live.current === stream) stream.push(frame); },
@@ -221,8 +226,8 @@ export function useCapture() {
     recorder.current = rec;
     // The token and socket connect while the microphone starts; frames wait in the stream's buffer.
     void stream.start().then(
-      () => { if (live.current === stream && route.current === 'connecting') { route.current = 'live'; early.current = []; } },
-      () => { if (live.current === stream && route.current === 'connecting') fallBackToClips(); });
+      () => { if (live.current === stream && route.current === 'connecting') { setRoute('live'); early.current = []; } },
+      (e: unknown) => { if (live.current === stream && route.current === 'connecting') fallBackToClips(e instanceof Error ? e.message : String(e)); });
     try {
       await rec.start();
       if (recorder.current !== rec) return; // stopped while asking for permission
@@ -269,5 +274,5 @@ export function useCapture() {
 
   /** Where in the recording we are right now, in ms. */
   const position = () => recorded.current + (status.current === 'listening' ? Date.now() - runStart.current : 0);
-  return { phase, error, transcript, captions: finish(transcript), pending, level, elapsed, startedAt, start, stop, position, settle };
+  return { phase, via, error, transcript, captions: finish(transcript), pending, level, elapsed, startedAt, start, stop, position, settle };
 }

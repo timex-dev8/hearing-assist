@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { assist, splitText } from '../api/_lib/assistant';
+import { assist, livePoints, splitText } from '../api/_lib/assistant';
 import { modes, templates } from '../shared/modes';
 
 // Synthetic development fixture. Never bundled in the app or shown as a real session.
@@ -119,4 +119,49 @@ test('an hour-long lecture is one notes request, not one per few pages (free-tie
     return { items: [{ section: templates.Lecture[0].id, text: 'Membranes control entry.', detail: '', quote: 'The cell membrane controls what enters the cell.' }] };
   });
   assert.equal(calls, 1);
+});
+
+test('a quote that differs only in case, punctuation or apostrophes still counts, stored in the transcript’s own words', async () => {
+  const said = 'So don’t forget: osmosis is passive, it needs no energy. Next, diffusion.';
+  const notes: any = await assist('notes', { transcript: said, mode: 'Lecture' }, async () => ({ items: [
+    { section: 'summary', text: 'Osmosis is passive.', detail: '', quote: "don't forget osmosis is passive it needs no energy" },
+  ] }));
+  assert.equal(notes.sections[0].items[0].quote, 'don’t forget: osmosis is passive, it needs no energy');
+});
+
+test('an unreadable or unverifiable reply is retried once before giving up', async () => {
+  let calls = 0;
+  const notes: any = await assist('notes', { transcript, mode: 'Lecture' }, async () => {
+    calls++;
+    if (calls === 1) return { nonsense: true };
+    return { items: [{ section: 'summary', text: 'Lab is Thursday.', detail: '', quote: 'The lab meets on Thursday.' }] };
+  });
+  assert.equal(calls, 2);
+  assert.equal(notes.sections[0].items[0].text, 'Lab is Thursday.');
+
+  calls = 0;
+  await assert.rejects(assist('notes', { transcript, mode: 'Lecture' }, async () => {
+    calls++;
+    return { items: [{ section: 'summary', text: 'Invented.', detail: '', quote: 'Nobody said this.' }] };
+  }), /couldn’t write notes/i);
+  assert.equal(calls, 2);
+});
+
+test('live notes: new key points from the last few minutes, each backed by a quote, without repeating earlier ones', async () => {
+  const recent = 'Osmosis is water moving across a membrane. This will be on the test. The lab meets on Thursday.';
+  const result: any = await livePoints({ transcript: recent, mode: 'Lecture', known: ['Lab is on Thursday.'] }, async (rules, data: any) => {
+    assert.deepEqual(data.known, ['Lab is on Thursday.']);
+    assert.match(rules, /important/i);
+    return { points: [
+      { text: 'Osmosis: water crossing a membrane.', quote: 'Osmosis is water moving across a membrane.', important: true },
+      { text: 'lab is on thursday.', quote: 'The lab meets on Thursday.', important: false },
+      { text: 'Made up.', quote: 'Nobody said this.', important: false },
+    ] };
+  });
+  assert.deepEqual(result.points, [{ text: 'Osmosis: water crossing a membrane.', quote: 'Osmosis is water moving across a membrane.', important: true }]);
+});
+
+test('live notes refuse oversized input before contacting the model', async () => {
+  await assert.rejects(livePoints({ transcript: 'x'.repeat(30_001), mode: 'Lecture', known: [] }, async () => assert.fail()), /transcript/i);
+  await assert.rejects(livePoints({ transcript: 'Hello.', mode: 'Lecture', known: 'oops' }, async () => assert.fail()), /points/i);
 });

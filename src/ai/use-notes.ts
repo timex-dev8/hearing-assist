@@ -14,6 +14,8 @@ export function useNotes(store: Store, onSaved: (session: Session) => void) {
     active.current.add(session.id);
     const update = (job: NoteJob) => setJobs(previous => ({ ...previous, [session.id]: job }));
     update({ busy: true });
+    // Fetch the editor while the AI writes, so it's ready when the notes arrive.
+    void import('../components/doc-editor').catch(() => {});
     try {
       const notes = await makeNotes(session);
       const saved = await store.attachNotes(session.id, notes, notesToDoc(notes, session.captions), { replaceDoc });

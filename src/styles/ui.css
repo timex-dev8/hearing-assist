@@ -213,6 +213,8 @@
 .status.paused { color: var(--alert); }
 .status.paused .dot { background: var(--red); border-radius: 2px; }
 .status .elapsed { color: var(--ink-2); font-weight: 500; }
+/* Which caption path runs: a quiet tag, so a student can tell Live from the slower backup. */
+.status .via { font-size: 0.75rem; font-weight: 600; color: var(--ink-2); padding: 0.125rem 0.375rem; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line-strong); }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 /* Quotes and bubbles */
@@ -264,7 +266,10 @@
   position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end;
   padding: 0.375rem max(0.5rem, env(safe-area-inset-left)) calc(0.375rem + var(--safe-bottom));
   background: var(--bar); -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); border-top: 1px solid var(--line);
+  /* Nearly solid: the yellow Important and Marked highlights scroll under it and must not wash out the labels. */
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
 }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .bottom-nav { background: var(--bg); } }
 .nav-item { display: grid; justify-items: center; gap: 0.125rem; min-height: 3.5rem; padding: 0.375rem 0.25rem; border-radius: var(--r-md); color: var(--ink-3); text-decoration: none; font-size: min(0.6875rem, 16px); /* grows with text size up to where five labels still fit, like a native tab bar */ font-weight: 500; line-height: 1.2; text-align: center; }
 .nav-item.on { color: var(--ink); }
 /* No transitions on navigation: it is used many times a day. */
@@ -550,3 +555,16 @@
   .src { background: none; color: #555; padding: 0; }
   .page-title { font-size: 20pt; }
 }
+
+/* "This will be on the test": a text tag on the line that said it, and a quiet rule beside the lines around it. */
+.cue-chip { display: inline-block; vertical-align: 0.15em; margin-right: 0.5em; padding: 0.1em 0.45em; border-radius: 6px;
+  font-size: 0.75rem; font-weight: 650; line-height: 1.4; letter-spacing: 0; background: var(--mark); color: var(--mark-ink); }
+.caption.flagged, .transcript li.flagged { box-shadow: inset 3px 0 0 var(--mark); padding-left: 0.75rem; }
+
+/* Live view switch (Captions | Notes) under the live header, and the running notes. */
+.live-views { flex-basis: 100%; }
+.live-views .tabs { margin: 0; }
+.transcript-live[hidden] { display: none; }
+.live-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; max-width: 38ch; font-size: 1.125rem; line-height: 1.45; color: var(--cap-fg, var(--ink)); }
+.live-points li { display: grid; grid-template-columns: auto 1fr; gap: 0.75rem; align-items: baseline; }
+.live-points .cap-time { color: var(--ink-2); font-size: 0.8125rem; }

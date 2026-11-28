@@ -21,4 +21,5 @@ export type Session = {
   doc?: DocNode;       // the student's editable notes document
   docEditedAt?: number;
   marks?: number[];    // moments the student marked while listening, ms from start
+  flags?: number[];    // moments flagged as important ("this will be on the test"), ms from start
 };
