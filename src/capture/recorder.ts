@@ -1,7 +1,12 @@
 import { Chunker, downsample, encodeWav, RATE, rms, toBase64 } from './wav';
 
 export type Clip = { audio: string; offsetMs: number; durationMs: number; loudest: number };
-type Events = { onClip: (clip: Clip) => void; onLevel: (level: number) => void; onInterrupted: () => void };
+type Events = {
+  onClip: (clip: Clip) => void; onLevel: (level: number) => void; onInterrupted: () => void;
+  /** 100 ms frames of 16 kHz audio, for the live stream. */
+  onFrame?: (frame: Float32Array) => void;
+};
+export const FRAME = RATE / 10;
 
 export class MicError extends Error {}
 
@@ -12,6 +17,8 @@ export class Recorder {
   private node?: AudioWorkletNode;
   private chunker = new Chunker();
   private sent = 0; // samples already handed out, for caption timing
+  private frame = new Float32Array(FRAME);
+  private filled = 0;
   private stopped = false;
   constructor(private events: Events, private startOffsetMs = 0) {
     // Created synchronously inside the tap handler; iOS refuses to start audio otherwise.
@@ -39,6 +46,7 @@ export class Recorder {
     this.node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
       const samples = downsample(data, rate);
       this.events.onLevel(rms(samples));
+      if (this.events.onFrame) this.frames(samples);
       const clip = this.chunker.push(samples);
       if (clip) this.emit(clip);
     };
@@ -49,6 +57,13 @@ export class Recorder {
     this.context.addEventListener('statechange', () => {
       if (!this.stopped && (this.context.state as string) !== 'running') this.events.onInterrupted();
     });
+  }
+
+  private frames(samples: Float32Array) {
+    for (let i = 0; i < samples.length; i++) {
+      this.frame[this.filled++] = samples[i];
+      if (this.filled === FRAME) { this.events.onFrame!(this.frame.slice()); this.filled = 0; }
+    }
   }
 
   private emit({ samples, loudest }: { samples: Float32Array; loudest: number }) {

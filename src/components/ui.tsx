@@ -161,15 +161,14 @@ export function RecordButton({ state, onClick, disabled, label, size = 'lg' }: {
 }
 
 /** Live microphone level drawn as a scrolling strip. Decorative for assistive tech: the status text carries the state. */
-export function Waveform({ level, active }: { level: number; active: boolean }) {
+export function Waveform({ level, active }: { level: { current: number }; active: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const history = useRef<number[]>([]);
-  const current = useRef(0);
-  current.current = active ? level : 0;
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    let frame = 0, last = 0;
+    let frame = 0, last = 0, idle = 0;
+    const style = getComputedStyle(el); // live object: reading it later still gets current values
     const draw = (time: number) => {
       frame = requestAnimationFrame(draw);
       if (time - last < 50) return;
@@ -178,12 +177,15 @@ export function Waveform({ level, active }: { level: number; active: boolean }) 
       const width = el.clientWidth, height = el.clientHeight;
       if (el.width !== width * ratio) { el.width = width * ratio; el.height = height * ratio; }
       const bar = 3, gap = 3, count = Math.ceil(width / (bar + gap));
-      history.current.push(Math.min(1, Math.sqrt(current.current) * 3.2));
+      const value = active ? level.current : 0;
+      // Paused: draw until the strip has gone flat, then stop instead of redrawing the same bars.
+      idle = value ? 0 : idle + 1;
+      if (!active && idle > history.current.length + 1) { cancelAnimationFrame(frame); return; }
+      history.current.push(Math.min(1, Math.sqrt(value) * 3.2));
       if (history.current.length > count) history.current.splice(0, history.current.length - count);
       const ctx = el.getContext('2d')!;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      const style = getComputedStyle(el);
       const offset = count - history.current.length;
       history.current.forEach((value, i) => {
         const h = Math.max(3, value * (height - 4));

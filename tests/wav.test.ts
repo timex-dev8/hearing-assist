@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Chunker, downsample, encodeWav, RATE } from '../src/capture/wav';
+import { Chunker, downsample, encodePcm16, encodeWav, RATE } from '../src/capture/wav';
 
 const tone = (seconds: number, amplitude: number) => Float32Array.from({ length: seconds * RATE }, (_, i) => amplitude * Math.sin(i / 5));
 
@@ -29,4 +29,23 @@ test('clips cut at a pause after the minimum length, and always by the maximum',
   const forced = chunker.push(tone(1, 0.3));
   assert.equal(forced?.samples.length, 10 * RATE);
   assert.equal(chunker.flush(), null);
+});
+
+test('fallback clips: a pause after 5 s cuts, nothing runs past 8 s (about 8–12 requests a minute, inside free-tier limits)', () => {
+  const chunker = new Chunker();
+  assert.equal(chunker.push(tone(3.2, 0.3)), null);
+  assert.equal(chunker.push(tone(0.3, 0)), null, 'too short to cut yet');
+  assert.equal(chunker.push(tone(1.7, 0.3)), null);
+  const atPause = chunker.push(tone(0.3, 0));
+  assert.ok(atPause && atPause.samples.length / RATE < 5.6);
+  assert.equal(chunker.push(tone(7, 0.3)), null);
+  assert.equal(chunker.push(tone(1, 0.3))?.samples.length, 8 * RATE);
+});
+
+test('live frames are 16-bit PCM: 100 ms at 16 kHz is 3,200 bytes, clamped to the 16-bit range', () => {
+  const bytes = encodePcm16(Float32Array.from({ length: RATE / 10 }, (_, i) => (i === 0 ? 2 : i === 1 ? -2 : 0)));
+  assert.equal(bytes.length, 3200);
+  const view = new DataView(bytes.buffer);
+  assert.equal(view.getInt16(0, true), 32767);
+  assert.equal(view.getInt16(2, true), -32768);
 });

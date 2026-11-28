@@ -88,7 +88,7 @@ test('rejects unknown modes and malformed marks before contacting the model', as
 
 test('chunks keep the end of long input and split very long utterances', () => {
   const source = 'A'.repeat(17000) + ' LAST';
-  const parts = splitText(source);
+  const parts = splitText(source, 6000);
   assert.ok(parts.length > 1);
   assert.ok(parts.every(part => part.length <= 6000));
   assert.match(parts.at(-1)!, /LAST/);
@@ -96,7 +96,7 @@ test('chunks keep the end of long input and split very long utterances', () => {
 test('a later correction is considered before answering across chunks', async () => {
   const old = 'Our first plan was Tuesday.';
   const change = 'Correction, the meeting is Friday.';
-  const long = old + '\n' + 'Background. '.repeat(560) + '\n' + change;
+  const long = old + '\n' + 'Background. '.repeat(9000) + '\n' + change;
   const result = await assist('ask', { transcript: long, mode: 'Meeting', question: 'When is the meeting?' },
     async (_rules: string, data: any) => {
       if (data.evidence) {
@@ -109,4 +109,14 @@ test('a later correction is considered before answering across chunks', async ()
 });
 test('rejects empty transcripts before contacting the model', async () => {
   await assert.rejects(assist('notes', { transcript: ' ', mode: 'Lecture' }, async () => assert.fail()), /transcript/i);
+});
+
+test('an hour-long lecture is one notes request, not one per few pages (free-tier limits are per request)', async () => {
+  let calls = 0;
+  const hour = 'The cell membrane controls what enters the cell. '.repeat(1100); // about 55,000 characters
+  await assist('notes', { transcript: hour, mode: 'Lecture' }, async () => {
+    calls++;
+    return { items: [{ section: templates.Lecture[0].id, text: 'Membranes control entry.', detail: '', quote: 'The cell membrane controls what enters the cell.' }] };
+  });
+  assert.equal(calls, 1);
 });

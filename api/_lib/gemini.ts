@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Modality, type LiveConnectConfig } from '@google/genai';
 import type { Generate } from './assistant.js';
 
 let client: GoogleGenAI | undefined;
@@ -38,4 +38,33 @@ export async function transcribe(wavBase64: string, context: string) {
   });
   const text = JSON.parse(reply.text ?? '{}').text;
   return typeof text === 'string' ? text.trim() : '';
+}
+
+const liveModel = () => process.env.GEMINI_LIVE_MODEL || 'gemini-3.5-transcribe-live';
+/** The settings a live caption session must use. Locked into the token, so a browser can't change them. */
+export const liveConfig: LiveConnectConfig = {
+  responseModalities: [Modality.TEXT],
+  inputAudioTranscription: { languageCodes: ['en-US'] },
+  sessionResumption: {},
+};
+
+/**
+ * A short-lived token for one live caption session. The browser connects straight to Gemini with it
+ * (serverless functions can't hold a WebSocket open); the API key itself never leaves the server.
+ */
+export async function liveToken() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error('GEMINI_API_KEY is not set.');
+  const model = liveModel();
+  const now = Date.now();
+  const token = await new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1alpha' } }).authTokens.create({
+    config: {
+      uses: 1, // one session; resuming that same session is allowed
+      expireTime: new Date(now + 11 * 60_000).toISOString(), // one 10-minute session; reconnects fetch a new token
+      newSessionExpireTime: new Date(now + 60_000).toISOString(),
+      liveConnectConstraints: { model, config: liveConfig },
+    },
+  });
+  if (!token.name) throw new Error('No token returned.');
+  return { token: token.name, model };
 }

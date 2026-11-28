@@ -34,3 +34,10 @@ test('transcribe accepts one clip and rejects missing or oversized audio', async
   assert.equal((await transcribe(post({}))).status, 400);
   assert.equal((await transcribe(post({ audio: 'A'.repeat(1_600_000) }))).status, 413);
 });
+
+test('a free-tier rate limit comes back as 429 with a clear message, so the browser waits instead of retrying', async () => {
+  vi.mocked(generate).mockRejectedValueOnce(Object.assign(new Error('RESOURCE_EXHAUSTED quota'), { status: 429 }));
+  const limited = await ask(post({ transcript: 'Text.', mode: 'Lecture', question: 'x' }));
+  assert.equal(limited.status, 429);
+  assert.match((await limited.json()).error, /limit/i);
+});

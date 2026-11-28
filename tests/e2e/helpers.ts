@@ -20,6 +20,8 @@ export async function stubApi(page: Page) {
         { id: 'actions', heading: 'Action items', kind: 'task', items: [{ text: 'Bring your notebook', quote: 'Bring your notebook.' }] },
       ] } });
   });
+  // Gemini Live can't run here, so tests take the clip path (the app's fallback when Live is unreachable).
+  await page.route('**/api/live-token', route => route.fulfill({ status: 503, json: { error: 'Live captions are unavailable right now.' } }));
   await page.route('**/api/ask', route => route.fulfill({ json: { answer: 'Thursday.', quote: 'The lab meets Thursday.' } }));
   return { uploads, noteRequests };
 }

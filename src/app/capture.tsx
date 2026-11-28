@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionSheet, Banner, Button, Choice, formatTime, Icon, RecordButton, spokenTime, Switch, Waveform } from '../components/ui';
 import { Page, useImmersive } from './shell';
 import { MISSED, useCapture } from '../capture/use-capture';
+import { preloadLive } from '../capture/live';
 import { usePreferences } from '../settings/use-preferences';
 import { presetNames, type Preset } from '../settings/caption-style';
 import { modeClasses, modeIcons, modeInfo, modes, type Mode } from '../notes/modes';
@@ -36,7 +37,10 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
   const spoken = captions.filter(c => c.text !== MISSED);
   useImmersive(capturing);
 
-  useEffect(() => { if (follow) list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [captions.length, cap.pending, follow]);
+  // Follow the newest words, including the line still being spoken as it grows. An instant jump:
+  // smooth scrolling lags behind live text and its in-between scroll events would switch following off.
+  const partial = cap.transcript.partial?.text;
+  useEffect(() => { if (follow) list.current?.scrollTo({ top: list.current.scrollHeight }); }, [captions.length, partial, cap.pending, follow]);
   useEffect(() => {
     if (!capturing || saving) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -66,11 +70,14 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
     setSaid('Moment marked at ' + spokenTime(at) + '. Your notes will cover it.');
   }
   async function save() {
-    if (!stopped || !spoken.length || lock.current) return;
+    if (!stopped || !(spoken.length || cap.pending) || lock.current) return;
     lock.current = true; setSaving(true); setSaveError('');
     const date = cap.startedAt.current;
     try {
-      await onSave({ id: String(date), startedAt: date, durationMs: cap.elapsed, mode, allowAI, captions, marks,
+      // Captions still on their way get up to 5 s; then saving goes ahead with what arrived.
+      const final = await cap.settle(5000);
+      if (!final.some(c => c.text !== MISSED)) { setSaveError('No speech was captured, so there’s nothing to save.'); lock.current = false; setSaving(false); return; }
+      await onSave({ id: String(date), startedAt: date, durationMs: cap.elapsed, mode, allowAI, captions: final, marks,
         title: title.trim() || mode + ' · ' + new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
     } catch {
       setSaveError('Couldn’t save in this browser. Your captions are still here. Try again.');
@@ -93,7 +100,7 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
       <section className="field-group" aria-labelledby="consent-h">
         <h2 className="field-label" id="consent-h">Before you start</h2>
         <div className="card list">
-          <Switch checked={consent} onChange={setConsent} icon="check" title="Everyone agrees to transcription" />
+          <Switch checked={consent} onChange={on => { setConsent(on); if (on) preloadLive(); }} icon="check" title="Everyone agrees to transcription" />
           <Switch checked={allowAI} onChange={setAllowAI} icon="sparkle" title="Write notes with AI after saving"
             detail={modeInfo[mode].gets + ', from the transcript.'} />
         </div>
@@ -120,11 +127,11 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
       <h1 className="live-title"><span>{title.trim() || 'Untitled session'}</span><span className="live-mode">{mode}</span></h1>
       <Button kind="secondary" size="sm" onClick={leave}>Done</Button>
     </header>
-    {prefs.announce && <p className="visually-hidden" aria-live="polite">{spoken.at(-1)?.text}</p>}
+    {prefs.announce && <p className="visually-hidden" aria-live="polite">{cap.transcript.final.filter(c => c.text !== MISSED).at(-1)?.text}</p>}
     <p className="visually-hidden" aria-live="assertive">{said}</p>
     <div className="transcript-live" ref={list} tabIndex={0} role="log" aria-label="Live captions"
       onScroll={e => { const el = e.currentTarget; const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd !== follow) setFollow(atEnd); }}>
-      {!captions.length && !cap.pending && <p className="live-hint">{stopped ? 'No speech was captured.' : 'Captions appear a few seconds after someone speaks.'}</p>}
+      {!captions.length && !cap.pending && <p className="live-hint">{stopped ? 'No speech was captured.' : 'Captions appear as people speak.'}</p>}
       {captions.map((line, i) => line.text === MISSED
         ? <p key={i} className="missed"><Icon name="alert" size={18} />Missed audio</p>
         : <p key={i} className={'caption' + (i === captions.length - 1 ? ' newest settle' : i < captions.length - 2 ? ' settled' : ' recent') + (marked(line.at) ? ' marked' : '')}>
@@ -142,7 +149,7 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
         <RecordButton state={stopped ? 'record' : 'stop'} disabled={busy || saving}
           label={stopped ? 'Resume captions' : 'Stop microphone'} onClick={() => stopped ? void cap.start(consent) : stop()} />
         {stopped
-          ? <Button size="lg" className="save" disabled={!spoken.length || saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Button>
+          ? <Button size="lg" className="save" disabled={!(spoken.length || cap.pending) || saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Button>
           : <button type="button" className="round-btn" disabled={!live} onClick={mark} aria-label={'Mark this moment' + (marks.length ? ', ' + marks.length + ' marked' : '')}>
             <Icon name="mark" size={24} fill={marks.length > 0} /><span aria-hidden="true">Mark{marks.length ? ' ' + marks.length : ''}</span></button>}
       </div>
@@ -150,9 +157,11 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
     <ActionSheet open={styling} onClose={() => setStyling(false)} title="Caption style"
       actions={quickStyles.map(p => ({ label: presetNames[p] + (prefs.preset === p ? ' (current)' : ''), onSelect: () => { update({ preset: p }); setStyling(false); } }))} />
     <ActionSheet open={leaving} onClose={() => setLeaving(false)}
-      title={spoken.length ? 'Save this session before leaving?' : 'Leave without saving?'}
+      title={spoken.length || cap.pending ? 'Save this session before leaving?' : 'Leave without saving?'}
       actions={[
-        ...(spoken.length ? [{ label: saving ? 'Saving…' : 'Save session', disabled: !stopped || saving, onSelect: () => { setLeaving(false); void save(); } }] : []),
+        ...(spoken.length || cap.pending ? [{ label: saving ? 'Saving…' : 'Save session', disabled: saving,
+          detail: cap.pending ? 'Finishing ' + cap.pending + (cap.pending === 1 ? ' caption…' : ' captions…') : undefined,
+          onSelect: () => { setLeaving(false); void save(); } }] : []),
         { label: 'Discard captions', destructive: true, onSelect: () => { setLeaving(false); onExit(); } },
       ]} />
   </div>;

@@ -5,13 +5,17 @@ type JsonSchema = Record<string, unknown>;
 export type Generate = (system: string, data: unknown, schema: JsonSchema) => Promise<any>;
 type Item = { text: string; detail?: string; quote: string; marked?: true };
 
-export function splitText(text: string) {
+// About 25k tokens: an hour-long lecture (≈55k characters) fits in one request, well inside the model's context.
+// Fewer requests matter on the free tier, where limits are counted per request.
+const CHUNK = 100_000;
+
+export function splitText(text: string, max = CHUNK) {
   const parts: string[] = [];
   let rest = text.trim();
-  while (rest.length > 6000) {
-    let cut = rest.lastIndexOf('\n', 6000);
-    if (cut < 3000) cut = rest.lastIndexOf(' ', 6000);
-    if (cut < 3000) cut = 6000;
+  while (rest.length > max) {
+    let cut = rest.lastIndexOf('\n', max);
+    if (cut < max / 2) cut = rest.lastIndexOf(' ', max);
+    if (cut < max / 2) cut = max;
     parts.push(rest.slice(0, cut));
     rest = rest.slice(cut).trimStart();
   }

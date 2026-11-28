@@ -6,7 +6,7 @@ It's a React website (Vite + TypeScript) with three small serverless functions o
 
 ## How it works
 
-- **Captions:** the page records the microphone, cuts the audio into 6–10 second clips at natural pauses, and sends each clip to `/api/transcribe`, which asks Gemini for a verbatim transcript. Captions appear a few seconds after speech.
+- **Captions:** the page streams the microphone to Gemini Live (`gemini-3.5-transcribe-live`) in 100 ms frames, so words show while someone is still talking and settle into a finished line at each pause. `/api/live-token` hands the browser a one-session token; the API key stays on the server. If Live can't be reached, the page falls back to 3–5 second clips sent to `/api/transcribe`.
 - **Notebook:** sessions and the caption size are saved in the browser (IndexedDB). Nothing is stored on the server, and sessions don't sync between devices.
 - **Notes and Ask:** `/api/notes` and `/api/ask` send the transcript to Gemini. The server keeps only notes and answers whose quote appears word for word in the transcript.
 
@@ -25,7 +25,7 @@ Open http://localhost:5173. The microphone works on `localhost` in Chrome and Sa
 ## Deploy on Vercel
 
 1. In Vercel, choose **Add New → Project** and import this GitHub repository. Vercel detects Vite.
-2. Under **Environment Variables**, add `GEMINI_API_KEY`. `GEMINI_TRANSCRIBE_MODEL` and `GEMINI_NOTES_MODEL` are optional overrides.
+2. Under **Environment Variables**, add `GEMINI_API_KEY`. `GEMINI_LIVE_MODEL`, `GEMINI_TRANSCRIBE_MODEL` and `GEMINI_NOTES_MODEL` are optional overrides.
 3. Deploy. Every push to `main` deploys again, and every other branch gets a preview URL.
 4. In Google AI Studio, set a spending limit for the key. The site has no login, so anyone with the URL can use it.
 
