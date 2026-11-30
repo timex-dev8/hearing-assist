@@ -46,7 +46,7 @@ export function HeroDemo() {
       </div>
       <div className="l-note" aria-hidden="true" onAnimationEnd={e => { if (e.target === e.currentTarget) setDone(true); }}>
         <div className="l-nh"><span>Notes</span><span>Cell Biology · Week 4</span></div>
-        <div className="l-ni"><span><b>Osmosis</b> water moving toward more solute</span><span className="l-time">1:01</span></div>
+        <div className="l-ni"><span><b>Osmosis</b> water moving toward more solute</span><span className="l-time">11:42</span></div>
         <div className="l-ni"><span><span className="l-mk">That one will be on the exam</span></span><span className="l-time">11:56</span></div>
       </div>
     </div>

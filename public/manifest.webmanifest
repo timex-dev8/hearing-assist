@@ -1,6 +1,7 @@
 {
   "name": "Clarity",
   "short_name": "Clarity",
+  "id": "/app",
   "start_url": "/app",
   "display": "browser",
   "background_color": "#ffffff",

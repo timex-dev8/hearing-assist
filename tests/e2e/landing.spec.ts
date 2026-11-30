@@ -27,6 +27,15 @@ test('the hero says who it is for and what it does', async ({ page }) => {
   await expect(page.getByText('Safari and Chrome. No account, no meeting bot.')).toBeVisible();
 });
 
+test('the demo’s note times are moments from this lecture: in order, just before the card’s clock', async ({ page }) => {
+  await page.goto('/'); await ready(page);
+  const seconds = (t: string) => t.split(':').reduce((m, n) => m * 60 + Number(n), 0);
+  const clock = seconds((await page.locator('.l-tt').textContent())!);
+  const times = (await page.locator('.l-note .l-time').allTextContents()).map(seconds);
+  expect(times).toEqual([...times].sort((a, b) => a - b));
+  for (const t of times) { expect(t).toBeLessThan(clock); expect(clock - t).toBeLessThan(60); }
+});
+
 test('four questions, including accuracy', async ({ page }) => {
   await page.goto('/'); await ready(page);
   await expect(page.locator('.l-faq-list summary')).toHaveCount(4);
