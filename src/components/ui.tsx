@@ -67,10 +67,18 @@ function useRoving<T>(values: readonly T[], onChange: (v: T) => void) {
   };
 }
 
+/** Icons8 "Liquid Glass Color" icons (public/icons/glass), for navigation and feature moments only. */
+export type GlassName = 'home' | 'note' | 'cards' | 'gear' | 'microphone' | 'graduation-cap' | 'easel' | 'conference-call' | 'chat'
+  | 'pin' | 'visible' | 'hearing' | 'brain' | 'tv' | 'speaker' | 'flash-on' | 'keyboard' | 'zoom-in' | 'contrast' | 'checkmark' | 'lock';
+/** Decorative: the label next to it carries the meaning. */
+export function GlassIcon({ name, size = 24 }: { name: GlassName; size?: number }) {
+  return <img className="glass-icon" src={'/icons/glass/' + name + '.png'} alt="" width={size} height={size} decoding="async" draggable={false} />;
+}
+
 /** A single-choice group drawn as chips or cards. Selection shows a check, never color alone. */
 export function Choice<T extends string>({ values, selected, onChange, label, names, details, icons: glyphs, classes, variant = 'chips', labelledBy }: {
   values: readonly T[]; selected: T; onChange: (v: T) => void; label?: string; labelledBy?: string; names?: Partial<Record<T, string>>;
-  details?: Partial<Record<T, string>>; icons?: Partial<Record<T, IconName>>; classes?: Partial<Record<T, string>>; variant?: 'chips' | 'cards' | 'segmented';
+  details?: Partial<Record<T, string>>; icons?: Partial<Record<T, GlassName>>; classes?: Partial<Record<T, string>>; variant?: 'chips' | 'cards' | 'segmented';
 }) {
   const id = useId();
   const { refs, onKeyDown } = useRoving(values, onChange);
@@ -80,7 +88,7 @@ export function Choice<T extends string>({ values, selected, onChange, label, na
       return <button key={value} ref={el => { refs.current[i] = el; }} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1}
         aria-describedby={details?.[value] ? id + i : undefined}
         className={['chip', on && 'on', classes?.[value]].filter(Boolean).join(' ')} onClick={() => onChange(value)} onKeyDown={e => onKeyDown(e, i)}>
-        {glyphs?.[value] && <span className="chip-icon"><Icon name={glyphs[value]!} size={variant === 'cards' ? 26 : 20} fill={on && variant !== 'cards'} /></span>}
+        {glyphs?.[value] && <span className="chip-icon"><GlassIcon name={glyphs[value]!} size={variant === 'cards' ? 32 : 20} /></span>}
         <span className="chip-text">
           <span className="chip-name">{names?.[value] ?? value}</span>
           {details?.[value] && <span className="chip-detail" id={id + i}>{details[value]}</span>}

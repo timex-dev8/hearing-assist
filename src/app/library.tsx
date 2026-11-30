@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { Page } from './shell';
-import { Button, Choice, Icon } from '../components/ui';
+import { Button, Choice, GlassIcon, Icon } from '../components/ui';
 import { modeClasses, modes, type Mode } from '../notes/modes';
 import { SessionRow } from './session-row';
 import { docToText } from '../notes/doc';
@@ -23,7 +23,7 @@ export function Library({ sessions, jobs }: { sessions: Session[]; jobs: Record<
 
   if (!sessions.length) return <Page title="Notes">
     <div className="empty">
-      <Icon name="notes" size={40} />
+      <GlassIcon name="note" size={56} />
       <p className="empty-title">No sessions yet</p>
       <p className="empty-detail">Start captions in a class or meeting. When you save, the transcript and notes land here.</p>
       <Button href="/app/new" icon="mic">Start a session</Button>

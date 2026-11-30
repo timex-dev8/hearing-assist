@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { Page } from './shell';
-import { Button, Choice, Icon } from '../components/ui';
+import { Button, Choice, GlassIcon, Icon } from '../components/ui';
 import { dueCards, type Card, type Progress } from '../study/cards';
 import { modeInfo } from '../notes/modes';
 
@@ -32,7 +32,7 @@ export function Study({ cards, progress, onGrade }: { cards: Card[]; progress: P
 
   if (!cards.length) return <Page title="Study">
     <div className="empty">
-      <Icon name="study" size={40} />
+      <GlassIcon name="cards" size={56} />
       <p className="empty-title">Cards come from your notes</p>
       <p className="empty-detail">Lecture and presentation notes include key terms and “Check yourself” questions. They show up here as flashcards.</p>
       <Button href="/app/notes" kind="secondary">Go to Notes</Button>

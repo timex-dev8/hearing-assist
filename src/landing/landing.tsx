@@ -7,7 +7,8 @@ import { HowItWorks } from './how-it-works';
 import '../styles/landing.css';
 
 /** Icons are from Icons8 (credited in the footer). They sit beside text, so they're decorative. */
-const icon = (name: string) => `/icons/${name}.png`;
+// Icons8 "Liquid Glass Color": decorative, each next to a text label.
+const icon = (name: string) => `/icons/glass/${name}.png`;
 
 function Mark() {
   return <span className="l-bm" aria-hidden="true"><i /><i /></span>;
@@ -85,16 +86,16 @@ function CaptionDemo() {
 }
 
 const whoFor: [string, string, string][] = [
-  ['deaf', 'Deaf', 'Read every word as it’s said. You don’t need to hear anything.'],
+  ['visible', 'Deaf', 'Read every word as it’s said. You don’t need to hear anything.'],
   ['hearing', 'Hard of hearing', 'Big, clear captions for when the sound isn’t enough.'],
-  ['adhd', 'ADHD', 'Drifted off? Mark it, catch up, and the notes keep track.'],
+  ['brain', 'ADHD', 'Drifted off? Mark it, catch up, and the notes keep track.'],
 ];
 const access: [string, string][] = [
-  ['subtitles', 'Five caption sizes, four color schemes'],
+  ['tv', 'Five caption sizes, four color schemes'],
   ['speaker', 'Read aloud with VoiceOver'],
-  ['flash', 'Screen flash when the mic stops'],
+  ['flash-on', 'Screen flash when the mic stops'],
   ['keyboard', 'Works with a keyboard alone'],
-  ['text-size', 'Usable at 200% text size'],
+  ['zoom-in', 'Usable at 200% text size'],
   ['contrast', 'Follows Reduce Motion and Increase Contrast'],
 ];
 const faqs: [string, string][] = [
@@ -104,25 +105,23 @@ const faqs: [string, string][] = [
   ['Do speakers need to agree?', 'Yes. Before each session you confirm everyone knows they’re being captioned.'],
 ];
 
-const RecordGlyph = () => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
-const MarkGlyph = () => <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M7 4h10v16l-5-3.5L7 20z" /></svg>;
-const NotesGlyph = () => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M9 8.5h6M9 12h6M9 15.5h3.5" /></svg>;
 
 export function Landing() {
   useEffect(() => { document.title = 'Hearing Assist · Live captions for Deaf, hard of hearing and ADHD'; }, []);
   return <div className="landing">
     <a className="skip-link" href="#main">Skip to content</a>
 
+    {/* Stays at the top while scrolling; overlaps the hero, which starts at the very top of the page. */}
+    <div className="l-nav"><div className="l-wrap"><NavBar /></div></div>
     <section className="l-hero" aria-labelledby="hero-h">
       <div className="l-wrap">
-        <NavBar />
         <div className="l-hero-grid" id="top">
           <div>
             <h1 id="hero-h">Every word, on your screen.</h1>
             <p className="l-lede">Live captions and notes from the room you’re in. Read along, mark what matters, study it later.</p>
             <p className="l-forl" id="for-l">Made for people who are</p>
             <ul className="l-who-chips" aria-labelledby="for-l">
-              {whoFor.map(([name, title]) => <li key={name} className="glass-d"><span className="ic" aria-hidden="true"><img src={icon(name)} alt="" width={20} height={20} /></span>{title}</li>)}
+              {whoFor.map(([name, title]) => <li key={name} className="glass-d"><span className="ic" aria-hidden="true"><img src={icon(name)} alt="" width={24} height={24} /></span>{title}</li>)}
             </ul>
             <div className="l-acts">
               <Link href="/app" className="l-btn light">Open the app</Link>
@@ -133,9 +132,9 @@ export function Landing() {
           <HeroDemo />
         </div>
         <ul className="l-does" aria-label="What it does">
-          <li className="glass-d"><span className="ic rec" aria-hidden="true"><RecordGlyph /></span><span><b>Record</b><span className="l">Captions appear as people speak</span></span></li>
-          <li className="glass-d"><span className="ic" aria-hidden="true"><MarkGlyph /></span><span><b>Mark</b><span className="l">Tap once to keep a moment</span></span></li>
-          <li className="glass-d"><span className="ic" aria-hidden="true"><NotesGlyph /></span><span><b>Notes</b><span className="l">Each point links to when it was said</span></span></li>
+          <li className="glass-d"><span className="ic" aria-hidden="true"><img src={icon('microphone')} alt="" width={40} height={40} /></span><span><b>Record</b><span className="l">Captions appear as people speak</span></span></li>
+          <li className="glass-d"><span className="ic" aria-hidden="true"><img src={icon('pin')} alt="" width={40} height={40} /></span><span><b>Mark</b><span className="l">Tap once to keep a moment</span></span></li>
+          <li className="glass-d"><span className="ic" aria-hidden="true"><img src={icon('note')} alt="" width={40} height={40} /></span><span><b>Notes</b><span className="l">Each point links to when it was said</span></span></li>
         </ul>
       </div>
     </section>
@@ -155,7 +154,7 @@ export function Landing() {
           <h2 id="who-h" className="l-h2">Made for how you follow</h2>
           <div className="l-who">
             {whoFor.map(([name, title, line]) => <div key={name} className="glass-l">
-              <span className="ic" aria-hidden="true"><img src={icon(name)} alt="" width={28} height={28} /></span>
+              <span className="ic" aria-hidden="true"><img src={icon(name)} alt="" width={48} height={48} /></span>
               <h3>{title}</h3>
               <p>{line}</p>
             </div>)}
@@ -181,7 +180,7 @@ export function Landing() {
           <p className="l-leadx">Checked on every screen, every time we ship.</p>
           <ul className="l-acc">
             {access.map(([name, label]) => <li key={name} className="glass-l">
-              <span className="ic" aria-hidden="true"><img src={icon(name)} alt="" width={22} height={22} /></span>{label}</li>)}
+              <span className="ic" aria-hidden="true"><img src={icon(name)} alt="" width={32} height={32} /></span>{label}</li>)}
           </ul>
         </div>
       </Section>

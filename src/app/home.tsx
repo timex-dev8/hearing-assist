@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { Page } from './shell';
-import { Button, Choice, Icon } from '../components/ui';
+import { Button, Choice, GlassIcon, Icon } from '../components/ui';
 import { modeClasses, modeInfo, modes, type Mode } from '../notes/modes';
 import { SessionRow, excerpt, ModeBadge } from './session-row';
 import { formatTime, shortWhen } from '../util/time';
@@ -51,9 +51,9 @@ export function Home({ sessions, due, cards }: { sessions: Session[]; due: numbe
       </section> : <section className="home-block first-run" aria-labelledby="how-h">
         <h2 id="how-h" className="block-title">How it works</h2>
         <ol className="steps">
-          <li><span className="step-n" aria-hidden="true">1</span><span><strong>Pick a mode and start.</strong> Check that everyone agrees to being transcribed.</span></li>
-          <li><span className="step-n" aria-hidden="true">2</span><span><strong>Read along.</strong> Captions appear as people speak. Tap <Icon name="mark" size={16} /> Mark when something matters.</span></li>
-          <li><span className="step-n" aria-hidden="true">3</span><span><strong>Get your notes.</strong> A document you can edit, export to Google Docs or Word, and study from.</span></li>
+          <li><span className="step-n" aria-hidden="true"><GlassIcon name="graduation-cap" size={32} /></span><span><strong>Pick a mode and start.</strong> Check that everyone agrees to being transcribed.</span></li>
+          <li><span className="step-n" aria-hidden="true"><GlassIcon name="microphone" size={32} /></span><span><strong>Read along.</strong> Captions appear as people speak. Tap <Icon name="mark" size={16} /> Mark when something matters.</span></li>
+          <li><span className="step-n" aria-hidden="true"><GlassIcon name="note" size={32} /></span><span><strong>Get your notes.</strong> A document you can edit, export to Google Docs or Word, and study from.</span></li>
         </ol>
         <p className="meta with-icon"><Icon name="lock" size={18} />Everything is saved in this browser. No account needed.</p>
       </section>}

@@ -11,11 +11,13 @@ import './styles/ui.css';
 
 const AppRoot = lazy(retrying(() => import('./app/app')));
 const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+// "About Hearing Assist" in the app links to /?about, which shows the landing page even inside the Home Screen app.
+const asked = () => new URLSearchParams(location.search).has('about');
 
 function Root() {
   return <Switch>
     {/* Opened from a Home Screen icon (saved before the app moved to /app): go straight to the app. */}
-    <Route path="/">{standalone() ? <Redirect to="/app" replace /> : <Landing />}</Route>
+    <Route path="/">{standalone() && !asked() ? <Redirect to="/app" replace /> : <Landing />}</Route>
     <Route path="/new"><Redirect to="/app/new" replace /></Route>
     <Route path="/settings"><Redirect to="/app/settings" replace /></Route>
     <Route path="/session/:id">{({ id }) => <Redirect to={'/app/session/' + id} replace />}</Route>

@@ -50,7 +50,7 @@ export function Settings() {
     <Section title="Open it like an app">
       <p className="list-row prose"><Icon name="home" />In Safari, tap Share, then Add to Home Screen. In Chrome, open the menu and choose Install or Add to Home screen.</p>
     </Section>
-    <p className="about"><Link href="/" className="text-link">About Hearing Assist</Link></p>
+    <p className="about"><a href="/?about" className="text-link">About Hearing Assist</a> · Icons by <a href="https://icons8.com" className="text-link" target="_blank" rel="noopener noreferrer">Icons8</a></p>
   </Page>;
 }
 

@@ -15,7 +15,7 @@ test.describe('phone tab bar', () => {
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
     const glyph = nav.getByRole('link', { name: 'Record', exact: true }).locator('.nav-glyph');
     await expect(glyph).toHaveCSS('background-color', 'rgb(20, 21, 24)');
-    await expect(glyph.locator('svg.icon')).toHaveCount(1);
+    await expect(glyph.locator('img.glass-icon[src$="microphone.png"]')).toHaveCount(1);
     await expect(glyph.locator('.record-dot')).toHaveCount(0);
   });
 
