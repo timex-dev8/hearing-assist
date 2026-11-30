@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the hero names who it is for', async ({ page }) => {
   await page.goto('/'); await ready(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Every word, on your screen.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Every word in class, captioned and noted.');
   for (const who of ['Deaf', 'Hard of hearing', 'ADHD']) {
     await expect(page.getByRole('heading', { level: 3, name: who, exact: true })).toBeVisible();
   }
@@ -19,7 +19,7 @@ test('the hero says who it is for and what it does', async ({ page }) => {
   await expect(who.getByRole('listitem')).toHaveText(['Deaf', 'Hard of hearing', 'ADHD']);
   const does = page.getByRole('list', { name: 'What it does' });
   for (const name of ['Record', 'Mark', 'Notes']) await expect(does.getByText(name, { exact: true })).toBeVisible();
-  await expect(page.getByText('Live captions and notes from the room you’re in. Read along, mark what matters, study it later.')).toBeVisible();
+  await expect(page.getByText('Live captions in the room, then notes linked to the moment each point was said.')).toBeVisible();
   await expect(page.getByText('Safari and Chrome. No account, no meeting bot.')).toBeVisible();
 });
 

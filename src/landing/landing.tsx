@@ -117,10 +117,9 @@ export function Landing() {
       <div className="l-wrap">
         <div className="l-hero-grid" id="top">
           <div>
-            <h1 id="hero-h">Every word, on your screen.</h1>
-            <p className="l-lede">Live captions and notes from the room you’re in. Read along, mark what matters, study it later.</p>
-            <p className="l-forl" id="for-l">Made for people who are</p>
-            <ul className="l-who-chips" aria-labelledby="for-l">
+            <h1 id="hero-h">Every word in class, captioned and noted.</h1>
+            <p className="l-lede">Live captions in the room, then notes linked to the moment each point was said.</p>
+            <ul className="l-who-chips" aria-label="Made for people who are">
               {whoFor.map(([name, title]) => <li key={name} className="glass-d"><span className="ic" aria-hidden="true"><img src={icon(name)} alt="" width={24} height={24} /></span>{title}</li>)}
             </ul>
             <div className="l-acts">
