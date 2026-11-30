@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
-  ArrowDownIcon, ArrowLeftIcon, ArrowUUpLeftIcon, ArrowUUpRightIcon, ArrowUpIcon, BookmarkSimpleIcon, CardsIcon, CaretRightIcon,
+  ArrowDownIcon, ArrowLeftIcon, ArrowsInIcon, ArrowsOutIcon, ArrowUUpLeftIcon, ArrowUUpRightIcon, ArrowUpIcon, BookmarkSimpleIcon, CardsIcon, CaretRightIcon,
   ChatsCircleIcon, CheckIcon, CopyIcon, DotsThreeIcon, ExportIcon, FileDocIcon, GearIcon, HighlighterIcon, HouseIcon, ListBulletsIcon,
   ListChecksIcon, ListNumbersIcon, LockIcon, MagnifyingGlassIcon, MicrophoneIcon, NotebookIcon, PaperPlaneRightIcon, PlusIcon,
   PresentationChartIcon, PrinterIcon, QuotesIcon, SparkleIcon, StudentIcon, TextAaIcon, TextBIcon, TextHOneIcon, TextHTwoIcon,
@@ -16,6 +16,7 @@ const icons = {
   export: ExportIcon, more: DotsThreeIcon, send: PaperPlaneRightIcon, plus: PlusIcon, alert: WarningIcon, lock: LockIcon, close: XIcon,
   bold: TextBIcon, italic: TextItalicIcon, highlight: HighlighterIcon, h1: TextHOneIcon, h2: TextHTwoIcon, bullets: ListBulletsIcon,
   numbers: ListNumbersIcon, tasks: ListChecksIcon, undo: ArrowUUpLeftIcon, redo: ArrowUUpRightIcon,
+  expand: ArrowsOutIcon, collapse: ArrowsInIcon,
 } satisfies Record<string, PhosphorIcon>;
 export type IconName = keyof typeof icons;
 

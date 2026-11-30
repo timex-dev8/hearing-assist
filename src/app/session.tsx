@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useId, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useSearch } from 'wouter';
 import { ActionSheet, Banner, Button, formatDate, formatTime, GlassIcon, Icon, Spinner, spokenTime, Tabs, tabPanelProps, type SheetAction } from '../components/ui';
 import { Page } from './shell';
@@ -42,6 +42,8 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [focusAt, setFocusAt] = useState<number | null>(null);
+  // Notes or the transcript on their own, filling the screen, in larger text.
+  const [full, setFull] = useState<'' | 'Notes' | 'Transcript'>('');
   const latest = useRef(session);
   // The editor reads its doc once; when AI notes replace the page, a new key opens them fresh.
   const [docKey, setDocKey] = useState(0);
@@ -79,6 +81,7 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
   function jump(at: number | null) {
     if (at == null) return;
     setTab('Transcript');
+    setFull(f => f ? 'Transcript' : ''); // from full-screen notes, the source opens in full-screen transcript
     setFocusAt(at);
   }
   // A study card links here with ?at=<ms>: open the transcript at that moment.
@@ -107,12 +110,13 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
   ];
 
   const notesPanel = <NotesPanel session={session} job={job} auto={auto} onSave={saveDoc} onSource={jump}
-    onGenerate={() => void generate(session)} onRewrite={() => session.docEditedAt ? setSheet('rewrite') : void replace(session)} onWriteAI={writeWithAI} docKey={docKey}
+    onGenerate={() => void generate(session)} onRewrite={() => session.docEditedAt ? setSheet('rewrite') : void replace(session)} onWriteAI={writeWithAI} docKey={docKey} onFull={full ? undefined : () => setFull('Notes')}
     onAllow={() => void onUpdate({ ...session, allowAI: true }).then(() => generate({ ...session, allowAI: true })).catch(() => setError('Couldn’t save that choice.'))}
     onBlank={() => saveDoc(blankDoc())} />;
-  const transcriptPanel = <TranscriptPanel session={session} focusAt={focusAt} onFocused={() => setFocusAt(null)} />;
+  const transcriptPanel = <TranscriptPanel session={session} focusAt={focusAt} onFocused={() => setFocusAt(null)} onFull={full ? undefined : () => setFull('Transcript')} />;
   const askPanel = <AskPanel session={session} onAllow={() => void onUpdate({ ...session, allowAI: true })} />;
-  const panel = (t: Tab) => t === 'Notes' ? notesPanel : t === 'Transcript' ? transcriptPanel : askPanel;
+  // A panel open in full screen isn't also drawn on the page (the editor must exist once).
+  const panel = (t: Tab) => t === full ? null : t === 'Notes' ? notesPanel : t === 'Transcript' ? transcriptPanel : askPanel;
 
   return <Page title={session.title} back={{ href: '/app/notes', label: 'Notes' }} className={'session ' + info.css}
     actions={<>
@@ -131,7 +135,7 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
     {!!error && <Banner>{error}</Banner>}
 
     {wide ? <div className="session-split">
-      <section className="card split-main" aria-label="Notes">{notesPanel}</section>
+      <section className="card split-main" aria-label="Notes">{panel('Notes')}</section>
       <section className="card split-side" aria-label="Transcript and questions">
         <Tabs label="Session view" base={base} values={['Transcript', 'Ask'] as const} selected={side as 'Transcript' | 'Ask'} onChange={setTab}
           names={{ Ask: 'Ask AI' }} counts={{ Transcript: spoken }} />
@@ -142,6 +146,9 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
       <div {...tabPanelProps(base, tab)} className="tab-panel">{panel(tab)}</div>
     </>}
 
+    <FullScreen open={!!full} title={full === 'Notes' ? 'Notes · ' + session.title : 'Transcript · ' + session.title} onClose={() => setFull('')}>
+      {full === 'Notes' ? notesPanel : full === 'Transcript' ? transcriptPanel : null}
+    </FullScreen>
     <ActionSheet open={sheet === 'export'} onClose={() => setSheet('')} title="Export" actions={exportActions} />
     <ActionSheet open={sheet === 'more'} onClose={() => setSheet('')} title={session.title} actions={[
       { label: 'Rename', icon: 'notes', onSelect: () => { setSheet(''); setRenaming(true); } },
@@ -159,9 +166,30 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
   </Page>;
 }
 
-function NotesPanel({ session, job, auto, docKey, onSave, onSource, onGenerate, onRewrite, onWriteAI, onAllow, onBlank }: {
+/** One panel filling the screen, in larger type. Escape or the button closes it. */
+function FullScreen({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) el.showModal();
+    if (!open && el.open) el.close();
+  }, [open]);
+  return <dialog ref={dialog} className="fullscreen" aria-labelledby={titleId} onClose={() => { if (open) onClose(); }}>
+    {open && <>
+      <header className="fullscreen-head">
+        <h2 id={titleId} className="fullscreen-title">{title}</h2>
+        <Button kind="secondary" size="sm" icon="collapse" onClick={onClose}>Exit full screen</Button>
+      </header>
+      <div className="fullscreen-body">{children}</div>
+    </>}
+  </dialog>;
+}
+
+function NotesPanel({ session, job, auto, docKey, onSave, onSource, onGenerate, onRewrite, onWriteAI, onAllow, onBlank, onFull }: {
   session: Session; job?: NoteJob; auto: boolean; docKey: number; onSave: (doc: DocNode) => void; onSource: (at: number | null, quote: string) => void;
-  onGenerate: () => void; onRewrite: () => void; onWriteAI: () => void; onAllow: () => void; onBlank: () => void;
+  onGenerate: () => void; onRewrite: () => void; onWriteAI: () => void; onAllow: () => void; onBlank: () => void; onFull?: () => void;
 }) {
   const info = modeInfo[session.mode];
   if (session.doc) return <article className="doc-page">
@@ -169,6 +197,7 @@ function NotesPanel({ session, job, auto, docKey, onSave, onSource, onGenerate, 
       <span>{session.notes ? <><Icon name="sparkle" size={16} fill />{session.mode} notes from the transcript. Edit anything; it saves as you type.</> : 'Your notes. They save as you type.'}</span>
       {session.allowAI && session.notes && <Button kind="quiet" size="sm" icon="sparkle" disabled={job?.busy} onClick={onRewrite}>{job?.busy ? 'Rewriting…' : 'Rewrite'}</Button>}
       {!session.notes && <Button kind="quiet" size="sm" icon="sparkle" disabled={job?.busy} onClick={onWriteAI}>{job?.busy ? 'Writing…' : 'Write notes with AI'}</Button>}
+      <FullButton what="notes" onClick={onFull} />
     </div>
     {!!job?.error && <Banner>{job.error}</Banner>}
     <ErrorBoundary fallback={retry => <>
@@ -206,7 +235,13 @@ function NotesPanel({ session, job, auto, docKey, onSave, onSource, onGenerate, 
   </div>;
 }
 
-function TranscriptPanel({ session, focusAt, onFocused }: { session: Session; focusAt: number | null; onFocused: () => void }) {
+/** Opens a panel in full screen. Inside full screen there's no handler, so no button. */
+function FullButton({ what, onClick }: { what: string; onClick?: () => void }) {
+  if (!onClick) return null;
+  return <Button kind="quiet" size="sm" icon="expand" label={'Full screen ' + what} className="full-btn" onClick={onClick}>Full screen</Button>;
+}
+
+function TranscriptPanel({ session, focusAt, onFocused, onFull }: { session: Session; focusAt: number | null; onFocused: () => void; onFull?: () => void }) {
   const list = useRef<HTMLOListElement>(null);
   const [flash, setFlash] = useState(-1);
   const marked = (at: number) => isMarked(session, at);
@@ -224,13 +259,13 @@ function TranscriptPanel({ session, focusAt, onFocused }: { session: Session; fo
     return () => clearTimeout(t);
   }, [focusAt]);
   if (!session.captions.length) return <p className="empty-detail">No speech was captured.</p>;
-  return <ol className="transcript" ref={list}>
+  return <>{onFull && <div className="transcript-bar"><FullButton what="transcript" onClick={onFull} /></div>}<ol className="transcript" ref={list}>
     {session.captions.map((line, i) => <li key={i} tabIndex={-1} className={(marked(line.at) ? 'marked' : '') + (flagged(line.at, flags) ? ' flagged' : '') + (flash === i ? ' flash' : '')}>
       <span className="cap-time tabular" aria-label={spokenTime(line.at)}>{formatTime(line.at)}</span>
       {line.text === MISSED ? <span className="missed"><Icon name="alert" size={16} />Missed audio</span>
         : <span className="caption-text">{flags.includes(line.at) && <span className="cue-chip">Important</span>}{marked(line.at) && <span className="cap-mark"><Icon name="mark" size={16} fill /><span className="visually-hidden">Marked: </span></span>}{marked(line.at) ? <span className="mk">{line.text}</span> : line.text}</span>}
     </li>)}
-  </ol>;
+  </ol></>;
 }
 
 function AskPanel({ session, onAllow }: { session: Session; onAllow: () => void }) {
