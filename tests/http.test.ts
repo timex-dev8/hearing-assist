@@ -8,6 +8,7 @@ vi.mock('../api/_lib/gemini', () => ({
 const { POST: ask } = await import('../api/ask');
 const { POST: transcribe } = await import('../api/transcribe');
 const { generate } = await import('../api/_lib/gemini');
+const { geminiLimit } = await import('./gemini-errors');
 
 const post = (body: unknown, headers: Record<string, string> = {}) => new Request('https://hearing.example/api/x', {
   method: 'POST', headers: { 'Content-Type': 'application/json', host: 'hearing.example', ...headers }, body: JSON.stringify(body) });
@@ -35,9 +36,22 @@ test('transcribe accepts one clip and rejects missing or oversized audio', async
   assert.equal((await transcribe(post({ audio: 'A'.repeat(1_600_000) }))).status, 413);
 });
 
-test('a free-tier rate limit comes back as 429 with a clear message, so the browser waits instead of retrying', async () => {
-  vi.mocked(generate).mockRejectedValueOnce(Object.assign(new Error('RESOURCE_EXHAUSTED quota'), { status: 429 }));
+test('a per-minute limit comes back as 429 with how long to wait, so the browser can wait and try again', async () => {
+  vi.mocked(generate).mockRejectedValueOnce(geminiLimit('GenerateRequestsPerMinutePerProjectPerModel-FreeTier', '37s'));
   const limited = await ask(post({ transcript: 'Text.', mode: 'Lecture', question: 'x' }));
   assert.equal(limited.status, 429);
-  assert.match((await limited.json()).error, /limit/i);
+  assert.equal(limited.headers.get('Retry-After'), '37');
+  const body = await limited.json();
+  assert.deepEqual({ retryAfter: body.retryAfter, daily: body.daily }, { retryAfter: 37, daily: false });
+  assert.match(body.error, /busy/i);
+});
+
+test('a used-up daily allowance says so plainly, and when it comes back', async () => {
+  vi.mocked(generate).mockRejectedValueOnce(geminiLimit('GenerateRequestsPerDayPerProjectPerModel-FreeTier', '20s'));
+  const limited = await ask(post({ transcript: 'Text.', mode: 'Lecture', question: 'x' }));
+  assert.equal(limited.status, 429);
+  const body = await limited.json();
+  assert.equal(body.daily, true);
+  assert.match(body.error, /today/i);
+  assert.match(body.error, /tomorrow/i);
 });

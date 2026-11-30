@@ -1,5 +1,6 @@
 import { GoogleGenAI, Modality, type LiveConnectConfig } from '@google/genai';
 import type { Generate } from './assistant.js';
+import { withQuotaRetry } from './quota.js';
 
 let client: GoogleGenAI | undefined;
 function gemini() {
@@ -12,11 +13,11 @@ const transcribeModel = () => process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.8
 
 /** Structured JSON generation used by notes and Q&A. */
 export const generate: Generate = async (system, data, schema) => {
-  const reply = await gemini().models.generateContent({
+  const reply = await withQuotaRetry(() => gemini().models.generateContent({
     model: notesModel(),
     contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
     config: { systemInstruction: system, temperature: 0, responseMimeType: 'application/json', responseJsonSchema: schema },
-  });
+  }), { maxWaitS: 20 });
   return JSON.parse(reply.text ?? '');
 };
 
@@ -27,7 +28,7 @@ const transcribeRules = 'You transcribe a short clip of live classroom or meetin
 
 /** Transcribe one WAV clip. `context` is the end of the transcript so far, for continuity only. */
 export async function transcribe(wavBase64: string, context: string) {
-  const reply = await gemini().models.generateContent({
+  const reply = await withQuotaRetry(() => gemini().models.generateContent({
     model: transcribeModel(),
     contents: [{ role: 'user', parts: [
       { text: context ? 'Earlier transcript (do not repeat it): ' + context : 'This is the start of the recording.' },
@@ -35,7 +36,7 @@ export async function transcribe(wavBase64: string, context: string) {
     ] }],
     config: { systemInstruction: transcribeRules, temperature: 0, responseMimeType: 'application/json',
       responseJsonSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } },
-  });
+  }), { maxWaitS: 10 });
   const text = JSON.parse(reply.text ?? '{}').text;
   return typeof text === 'string' ? text.trim() : '';
 }

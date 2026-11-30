@@ -1,7 +1,8 @@
 import { InputError, ModelError } from './assistant.js';
+import { quotaOf } from './quota.js';
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } });
 
 /** Only this site's own pages may call the API from a browser. */
 function sameOrigin(request: Request, required: boolean) {
@@ -27,10 +28,14 @@ export function handle(limitBytes: number, run: (body: any) => Promise<unknown>,
     } catch (error) {
       if (error instanceof InputError) return json(400, { error: error.message });
       if (error instanceof ModelError) return json(502, { error: error.message });
-      console.error(error instanceof Error ? error.message : error);
-      // Gemini's free tier counts requests per minute and per day; say so instead of a vague failure.
-      if ((error as { status?: number })?.status === 429)
-        return json(429, { error: 'The free AI limit was reached. Wait a minute and try again.' });
+      console.error(error instanceof Error ? error.message : error); // includes Google's quota id, for the logs
+      // Gemini's free tier counts requests per minute and per day: tell the browser which, and how long to wait.
+      const quota = quotaOf(error);
+      if (quota?.daily) return json(429, { error: 'Clarity has used today’s free AI allowance. Notes and answers will work again tomorrow.', daily: true });
+      if (quota) {
+        const retryAfter = quota.retryAfter ?? 60;
+        return json(429, { error: 'The AI is busy right now. Trying again in a moment.', daily: false, retryAfter }, { 'Retry-After': String(retryAfter) });
+      }
       return json(503, { error: failure });
     }
   };

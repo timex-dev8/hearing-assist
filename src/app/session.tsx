@@ -170,7 +170,7 @@ function NotesPanel({ session, job, auto, onSave, onSource, onGenerate, onRewrit
     <ul className="writing-outline" aria-label="Sections being written">
       {templates[session.mode].map((s, i) => <li key={s.id} style={{ animationDelay: i * 120 + 'ms' }} className="settle">{s.heading}</li>)}
     </ul>
-    <p className="meta">This takes about half a minute. You can leave this screen; the notes keep coming.</p>
+    {job?.waitUntil ? <Countdown until={job.waitUntil} /> : <p className="meta">This takes about half a minute. You can leave this screen; the notes keep coming.</p>}
   </div>;
 
   return <div className="notes-start">
@@ -284,4 +284,14 @@ function RenameDialog({ open, title, onClose, onSave }: { open: boolean; title: 
       </div>
     </form>
   </dialog>;
+}
+
+/** The free AI tier asked Clarity to wait: say so, and count down to the next try. Not an error. */
+function Countdown({ until }: { until: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  // The ticking number is for eyes only; a screen reader hears one steady sentence, not a tick every second.
+  return <p className="meta">The free AI is busy, so Clarity is waiting its turn. <span aria-hidden="true">{left ? 'Trying again in ' + left + ' s.' : 'Trying again now.'}</span>
+    <span className="visually-hidden">It will try again shortly.</span> You can leave this screen.</p>;
 }

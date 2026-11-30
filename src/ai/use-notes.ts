@@ -4,7 +4,8 @@ import type { Store } from '../storage/store';
 import { notesToDoc } from '../notes/doc';
 import { makeNotes } from './client';
 
-export type NoteJob = { busy: boolean; error?: string };
+/** `waitUntil`: the free AI tier is busy and the notes will be asked for again at this time. */
+export type NoteJob = { busy: boolean; error?: string; waitUntil?: number };
 /** Notes keep generating while the student moves around the app. */
 export function useNotes(store: Store, onSaved: (session: Session) => void) {
   const active = useRef(new Set<string>());
@@ -17,7 +18,7 @@ export function useNotes(store: Store, onSaved: (session: Session) => void) {
     // Fetch the editor while the AI writes, so it's ready when the notes arrive.
     void import('../components/doc-editor').catch(() => {});
     try {
-      const notes = await makeNotes(session);
+      const notes = await makeNotes(session, { onWait: seconds => update({ busy: true, waitUntil: Date.now() + seconds * 1000 }) });
       const saved = await store.attachNotes(session.id, notes, notesToDoc(notes, session.captions), { replaceDoc });
       if (saved) onSaved(saved);
       update({ busy: false });
