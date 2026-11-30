@@ -251,7 +251,7 @@ export function useCapture() {
     // iOS stops the microphone when the page is hidden; make that visible instead of silent.
     const onHide = (e: Event) => {
       if (document.visibilityState !== 'hidden' && e.type !== 'pagehide') return;
-      if (status.current === 'listening') setError('Captions stopped because Hearing Assist left the screen. Tap the record button to resume.');
+      if (status.current === 'listening') setError('Captions stopped because Clarity left the screen. Tap the record button to resume.');
       void stop();
     };
     document.addEventListener('visibilitychange', onHide);

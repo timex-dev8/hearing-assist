@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ActionSheet, Banner, Button, Choice, formatTime, Icon, RecordButton, spokenTime, Switch, Tabs, tabPanelProps, Waveform } from '../components/ui';
+import { ActionSheet, Banner, Button, Choice, formatTime, GlassIcon, Icon, RecordButton, spokenTime, Switch, Tabs, tabPanelProps, Waveform } from '../components/ui';
 import { Page, useImmersive } from './shell';
 import { MISSED, useCapture } from '../capture/use-capture';
 import { preloadLive } from '../capture/live';
@@ -110,32 +110,35 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
     }
   }
 
-  if (!capturing) return <Page title="New session" className="setup">
-    <form className="setup-form" onSubmit={e => { e.preventDefault(); if (consent && !busy) void cap.start(consent); }}>
-      <div className="field-group">
-        <label className="field-label" htmlFor="session-title">Session title</label>
-        <input id="session-title" className="field" placeholder="Optional, like Cell Biology" maxLength={120} value={title}
-          onChange={e => setTitle(e.target.value)} enterKeyHint="done" autoComplete="off" />
-      </div>
-      <fieldset className="field-group plain">
-        <legend className="field-label" id="mode-h">What are you listening to?</legend>
-        <Choice variant="cards" labelledBy="mode-h" values={modes} selected={mode} onChange={setMode} icons={modeIcons} classes={modeClasses}
-          details={Object.fromEntries(modes.map(m => [m, modeInfo[m].when + '. ' + modeInfo[m].gets + '.']))} />
-      </fieldset>
-      <section className="field-group" aria-labelledby="consent-h">
-        <h2 className="field-label" id="consent-h">Before you start</h2>
-        <div className="card list">
-          <Switch checked={consent} onChange={on => { setConsent(on); if (on) preloadLive(); }} icon="check" title="Everyone agrees to transcription" />
-          <Switch checked={allowAI} onChange={setAllowAI} icon="sparkle" title="Write notes with AI after saving"
-            detail={modeInfo[mode].gets + ', from the transcript.'} />
+  if (!capturing) return <Page title="New session" className="setup" back={{ href: '/app', label: 'Home' }}>
+    <form className="setup-grid" onSubmit={e => { e.preventDefault(); if (consent && !busy) void cap.start(consent); }}>
+      <div className="setup-main">
+        <div className="field-group">
+          <label className="field-label" htmlFor="session-title">Session title</label>
+          <input id="session-title" className="field" placeholder="Optional, like Cell Biology" maxLength={120} value={title}
+            onChange={e => setTitle(e.target.value)} enterKeyHint="done" autoComplete="off" />
         </div>
-        <p className="field-hint">Audio goes to Google Gemini to make captions and isn’t kept. Transcripts stay in this browser.</p>
-      </section>
-      {!!cap.error && <Banner>{cap.error}</Banner>}
-      <div className="setup-bar">
-        <Button type="submit" size="lg" icon="mic" disabled={!consent || busy}>{busy ? 'Connecting…' : 'Start live captions'}</Button>
-        {!consent && <p className="field-hint" aria-hidden="true">Turn on “Everyone agrees” to start.</p>}
+        <fieldset className="field-group plain">
+          <legend className="field-label" id="mode-h">What are you listening to?</legend>
+          <Choice variant="cards" labelledBy="mode-h" values={modes} selected={mode} onChange={setMode} icons={modeIcons} classes={modeClasses}
+            details={Object.fromEntries(modes.map(m => [m, modeInfo[m].when]))} extras={Object.fromEntries(modes.map(m => [m, modeInfo[m].gets]))} />
+        </fieldset>
       </div>
+      <section className="setup-panel" aria-labelledby="consent-h">
+        <h2 className="block-title" id="consent-h">Before you start</h2>
+        <div className="setup-switches">
+          <Switch checked={consent} onChange={on => { setConsent(on); if (on) preloadLive(); }} title="Everyone agrees to transcription"
+            detail="Check with the speaker and the room first." />
+          <Switch checked={allowAI} onChange={setAllowAI} title="Write notes with AI after saving" detail={modeInfo[mode].gets + ', from the transcript.'} />
+        </div>
+        {!!cap.error && <Banner>{cap.error}</Banner>}
+        <div className="setup-bar">
+          <Button type="submit" size="lg" icon="mic" disabled={!consent || busy}>{busy ? 'Connecting…' : 'Start live captions'}</Button>
+          {consent ? <p className="field-hint">Captions start the moment you tap. Tap Mark whenever something matters.</p>
+            : <p className="field-hint" aria-hidden="true">Turn on “Everyone agrees” to start.</p>}
+        </div>
+        <p className="setup-privacy"><GlassIcon name="lock" size={20} />Audio goes to Google Gemini to make captions and isn’t kept. Transcripts stay in this browser.</p>
+      </section>
     </form>
   </Page>;
 

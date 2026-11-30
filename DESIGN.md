@@ -1,5 +1,5 @@
 ---
-name: Hearing Assist
+name: Clarity
 description: Live captions and notes for Deaf, hard of hearing and ADHD students. v4 "Subtitle" — graphite screens, a light page, one caption-yellow mark.
 colors:
   graphite-0: "#141518"
@@ -45,19 +45,19 @@ motion:
   settle: "400ms"
 ---
 
-# Hearing Assist design system (v4 "Subtitle")
+# Clarity design system (v4 "Subtitle")
 
 > This is the visual system for the website (`/`) and the app (`/app`). Read it before you add or restyle anything. The tokens live in `src/styles/tokens.css`, and `tests/tokens.test.ts` checks their contrast.
 
-- **Idea:** captions are subtitles. Where words are read live (the Live screen, the "New session" panel, the landing hero), the screen is graphite. Everywhere else is a light page. The one accent is the yellow of a highlighter.
+- **Idea:** captions are subtitles. Only the Live screen, where words are read as they are said, is graphite. Everything else, the app and the landing page, is a light page of white cards. The one accent is the yellow of a highlighter.
 - **Who it's for:** Deaf, hard of hearing and ADHD students first, then anyone using low vision settings, a screen reader, a switch or a keyboard. Readability is the brand.
 - **Themes:** Light, Dark and Match device (`data-theme` on `<html>`). The landing page always stays light.
 
 ## Signature
 
-1. **Graphite for live words.** The Live screen and the Home "New session" panel use `.on-graphite` / `.live`. That scope remaps the page tokens (`--bg`, `--ink`, `--raised`…) to graphite, so the shared components render dark there without a second set of components.
+1. **Graphite for live words.** Only the Live screen uses `.live`. That scope remaps the page tokens (`--bg`, `--ink`, `--raised`…) to graphite, so the shared components render dark there without a second set of components.
 2. **The mark.** A yellow `#ffd60a` bar, always under ink `#141518` text, never under light text. It shows a moment you marked: on the Live caption, in a transcript line (`.mk`), and as a highlight in the notes.
-3. **The mode dot.** Each mode has an 8px dot, always next to the mode's name. A mode never colours text, buttons or stripes.
+3. **The mode icon.** Each mode has a glass icon (Lecture: graduation cap, Presentation: easel, Meeting: people, Seminar: speech bubbles), shown at 20–40px next to the mode's name on tiles, rows and headers. Filter chips use the mode's 8px dot instead. A mode never colours text, buttons or stripes.
 
 ## Colors
 
@@ -93,16 +93,16 @@ The old names (`--green`, `--blue`, `--r-lg`…) remain as aliases of the neares
 | `--r-ctl` | 10px | Inputs, search, segmented items, quote boxes |
 | `--r-btn` | 12px | Buttons (48px tall) |
 | `--r-card` | 16px | Cards, joined lists, the study card |
-| `--r-panel` | 20px | The "New session" panel |
+| `--r-panel` | 20px | The "Before you start" panel and the Session notes and transcript cards |
 | `--r-sheet` | 24px | Sheets and dialogs |
 
-Pills are for chips, the landing buttons and the round Live controls.
+Pills are for chips, segmented controls and the round Live controls. Buttons, on the app and the landing page, are radius 12.
 
 ## Depth
 
 - Hairlines and surface steps come first: a card is `--raised` with a 1px `--line` ring.
 - A soft neutral shadow (`--float`, `--float-strong`) appears only on floating things: sheets, the bottom bar, the Live dock.
-- In dark theme the graphite panel lifts one step to `#1d1e22`, with a hairline. Its colour is a registered `@property`, so `light-dark()` resolves against the page theme.
+- In dark theme the white cards map to `--raised` (`#1d1e22`) with a hairline, through the same tokens.
 
 ## Components
 
@@ -111,18 +111,20 @@ Pills are for chips, the landing buttons and the round Live controls.
 - **Chip:** a pill with a hairline ring. Selected, it is filled with ink and shows a check. Mode chips put the dot before the name.
 - **Segmented control:** a `--surface` track with a white thumb.
 - **Bottom nav:** Home, Notes, Record, Study, Settings. The current tab is ink with a filled icon. Record is an ink circle with a microphone glyph. The nav has no motion.
-- **Session row:** title, then the meta line (dot, mode, time, length), then the excerpt, all in one joined list.
+- **Session row:** the mode glass icon (32px), the title, the meta line (mode · time · N marked) and a one-line excerpt, with the length on the right, in one joined white list. On phones the length joins the meta line and the chevron is dropped.
+- **Mode tiles:** `Choice` with `variant="cards"`: glass icon 40, name, a short line and a radio dot; the selected tile gets a 2px ink ring. Home and New session share it.
 - **Source time:** a small tabular link in `--ink-2` with a hairline underline (`.src`), never a coloured pill.
 - **Quote:** a hairline box in `--ink-2` (`.quote-chip`).
 - **Ask AI:** your question is an ink bubble; the answer is a raised card with a hairline.
-- **Study card:** white with a hairline, a thin progress bar, a large front (500, -0.02em) and the answer under a hairline.
+- **Study card:** centred (max 760px), white, radius 24, a hairline plus one soft shadow. The session and its mode icon on top, a large front, then the answer with a quote chip whose time opens the transcript at that moment.
 - **Status:** a dot, the text and a timer. "Listening" is `--live`, with no pulse.
 - **Banner:** `--red-soft` with ink text. It stays on screen and is never a toast.
 
 ## Landing only
 
-- Pill buttons, cards at 24–32px, and frosted glass (`.glass-d` on graphite, `.glass-l` on light). Glass falls back to solid under Reduce Transparency and Increase Contrast.
-- The iPhone frame appears only in How it works, as a drawing (`aria-hidden`) inside a figure that carries a text label. The app screens are never framed.
+- White throughout, with section bands alternating white and `--p0`. The nav is a full-width frosted white bar with an ink "Open the app" button.
+- The hero demo sits on a liquid-glass card (`.l-demo`): a translucent white gradient, blur 28 + saturate 180, a top highlight and a hairline. A yellow corner light (`.l-demo-light`, a 380px radial glow) sits outside the top-right corner, with a warm tint and a yellow rim inside it. Under Reduce Transparency or More Contrast the card is solid white and the light is hidden.
+- How it works is four step cards (number, glass icon 40, title, line). No device frames anywhere.
 
 ## Motion
 
@@ -131,7 +133,6 @@ Only `transform` and `opacity` animate, plus `background-size` for the mark. No 
 | Element | How often | Purpose | How |
 |---|---|---|---|
 | Hero demo | Once a visit | Explains the app | Keyframes: captions 400ms each, the mark at 3.5s, the note at 5.3s. Pause, Play, Replay. Runs once |
-| How it works phone | Occasional | Spatial | Opacity cross-fade, 240ms |
 | Section reveal | Once a section | Avoids a jarring jump | Opacity plus a 12px rise over 400ms, `--ease` |
 | Landing menu | Occasional | State | `@starting-style`, 180ms in; closes instantly |
 | Sheets | Occasional | Spatial | translateY(100%) → 0 over 300ms on `--ease-drawer`; exits the same way over 200ms; the scrim fades |

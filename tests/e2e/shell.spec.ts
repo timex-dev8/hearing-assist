@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => { await stubApi(page); });
 test.describe('phone tab bar', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('five places, the current one marked, Record is an ink circle with a microphone', async ({ page }) => {
+  test('five places, the current one marked, Record is a white round button with a microphone', async ({ page }) => {
     await page.goto('/app'); await ready(page);
     const nav = page.locator('.bottom-nav');
     for (const name of ['Home', 'Notes', 'Record', 'Study', 'Settings']) {
@@ -14,7 +14,7 @@ test.describe('phone tab bar', () => {
     }
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
     const glyph = nav.getByRole('link', { name: 'Record', exact: true }).locator('.nav-glyph');
-    await expect(glyph).toHaveCSS('background-color', 'rgb(20, 21, 24)');
+    await expect(glyph).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(glyph.locator('img.glass-icon[src$="microphone.png"]')).toHaveCount(1);
     await expect(glyph.locator('.record-dot')).toHaveCount(0);
   });
@@ -39,10 +39,22 @@ test('buttons are v4: 48px tall, radius 12, ink fill', async ({ page }) => {
   expect(box!.height).toBeGreaterThanOrEqual(48);
 });
 
-test('the logo is an ink square with a white line and a yellow line', async ({ page }) => {
+test('the sidebar shows the Clarity logo next to the name', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/app'); await ready(page);
-  const logo = page.locator('.sidebar .logo-mark');
-  await expect(logo.locator('rect[fill="#ffd60a"]')).toHaveCount(1);
-  await expect(logo.locator('circle')).toHaveCount(0);
+  const brand = page.locator('.sidebar .wordmark');
+  await expect(brand).toHaveText('Clarity');
+  await expect(brand.locator('img.brand-mark[src="/logo.png"]')).toBeVisible();
+});
+
+test('the sidebar New session is a white raised button, not an ink fill', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/app'); await ready(page);
+  const btn = page.locator('.sidebar .new-session');
+  await expect(btn).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(btn).toHaveCSS('color', 'rgb(20, 21, 24)');
+  const box = await btn.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(48);
+  const badge = page.locator('.side-nav .nav-badge');
+  if (await badge.count()) await expect(badge).toHaveCSS('background-color', 'rgb(239, 239, 237)');
 });

@@ -1,15 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
+import { BrandMark } from '../components/brand';
 import { GlassIcon, Icon, type GlassName } from '../components/ui';
-
-/** The mark: a graphite caption card with a line of text and a marked line. */
-export function Logo({ size = 28 }: { size?: number }) {
-  return <svg className="logo-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-    <rect x="0.5" y="0.5" width="31" height="31" rx="8.5" fill="#141518" style={{ stroke: 'var(--line-2)' }} />
-    <rect x="7" y="11" width="18" height="3.2" rx="1.6" fill="#f2f2f0" />
-    <rect x="7" y="17.6" width="12" height="3.2" rx="1.6" fill="#ffd60a" />
-  </svg>;
-}
 
 /** Live captions take the whole screen; the app's navigation steps out of the way and out of the tab order. */
 const Immersive = createContext<(on: boolean) => void>(() => {});
@@ -33,8 +25,9 @@ export function Shell({ children, due }: { children: ReactNode; due: number }) {
   const item = (p: Place) => {
     const on = p.match(path);
     return <Link key={p.href} href={p.href} className={'nav-item' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} data-navigates>
-      <span className="nav-glyph"><GlassIcon name={p.icon} size={26} />{p.icon === 'cards' && due > 0 && <span className="nav-badge" aria-hidden="true">{due > 99 ? '99+' : due}</span>}</span>
+      <span className="nav-glyph"><GlassIcon name={p.icon} size={26} /></span>
       <span className="nav-label">{p.label}{p.icon === 'cards' && due > 0 && <span className="visually-hidden">, {due} cards due</span>}</span>
+      {p.icon === 'cards' && due > 0 && <span className="nav-badge" aria-hidden="true">{due > 99 ? '99+' : due}</span>}
     </Link>;
   };
   return <Immersive.Provider value={setImmersive}>
@@ -42,8 +35,8 @@ export function Shell({ children, due }: { children: ReactNode; due: number }) {
       <a className="skip-link" href="#content">Skip to content</a>
       <aside className="sidebar" inert={immersive}>
         {/* A full page load: the landing page is outside the app's router. */}
-        <a href="/?about" className="wordmark" aria-label="Hearing Assist, about the app"><Logo /><span>Hearing Assist</span></a>
-        <Link href="/app/new" className={'btn primary lg new-session' + (recording ? ' on' : '')} aria-current={recording ? 'page' : undefined} data-navigates>
+        <a href="/?about" className="wordmark" aria-label="Clarity, about the app"><BrandMark /><span>Clarity</span></a>
+        <Link href="/app/new" className={'new-session' + (recording ? ' on' : '')} aria-current={recording ? 'page' : undefined} data-navigates>
           <GlassIcon name="microphone" size={24} /><span>New session</span>
         </Link>
         <nav aria-label="Main" className="side-nav">{places.map(item)}</nav>
@@ -60,25 +53,29 @@ export function Shell({ children, due }: { children: ReactNode; due: number }) {
   </Immersive.Provider>;
 }
 
-/** A screen inside the app: title (focused on arrival, for screen readers), optional back link and actions. */
-export function Page({ title, docTitle, children, back, actions, className = '', sub, hideTitle }: {
+/** A screen inside the app: title (focused on arrival, for screen readers), optional back link, a small line above the
+ *  title (`eyebrow`: the date, a count), a meta line below it (`sub`) and actions on the right. */
+export function Page({ title, docTitle, children, back, actions, className = '', eyebrow, sub, hideTitle }: {
   title: string; docTitle?: string; children: ReactNode; back?: { href: string; label: string }; actions?: ReactNode;
-  className?: string; sub?: ReactNode; hideTitle?: boolean;
+  className?: string; eyebrow?: ReactNode; sub?: ReactNode; hideTitle?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    document.title = (docTitle ?? title) + ' · Hearing Assist';
+    document.title = (docTitle ?? title) + ' · Clarity';
     const active = document.activeElement;
     if (!active || active === document.body || active.closest('[data-navigates]')) heading.current?.focus({ preventScroll: true });
   }, [title]);
   return <div className={'page ' + className}>
     <header className="page-head">
-      {back && <Link href={back.href} className="back-link" data-navigates><Icon name="back" size={20} /><span>{back.label}</span></Link>}
+      {back && <Link href={back.href} className="back-link" data-navigates><Icon name="back" size={16} /><span>{back.label}</span></Link>}
       <div className="page-title-row">
-        <h1 ref={heading} tabIndex={-1} className={hideTitle ? 'visually-hidden' : 'page-title'}>{title}</h1>
+        <div className="page-title-block">
+          {eyebrow && <div className="page-eyebrow">{eyebrow}</div>}
+          <h1 ref={heading} tabIndex={-1} className={hideTitle ? 'visually-hidden' : 'page-title'}>{title}</h1>
+          {sub && <div className="page-sub">{sub}</div>}
+        </div>
         {actions && <div className="page-actions">{actions}</div>}
       </div>
-      {sub && <div className="page-sub">{sub}</div>}
     </header>
     {children}
   </div>;

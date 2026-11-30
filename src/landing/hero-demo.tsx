@@ -19,7 +19,9 @@ export function HeroDemo() {
 
   return <figure className="l-demo-wrap" aria-label="Demo: captions of a biology lecture appear, one line is marked, and a note is written from it">
     <div className={'l-demo-run run-' + run + (paused ? ' paused' : '')}>
-      <div className="l-demo glass-d">
+      {/* The light: a soft yellow glow just outside the card's top-right corner, as if a lamp sat there. */}
+      <div className="l-demo-light" aria-hidden="true" />
+      <div className="l-demo">
         <div className="l-demo-top">
           <span className="l-live"><i />Listening</span>
           <span className="l-tt">12:04</span>

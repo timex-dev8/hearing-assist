@@ -1,4 +1,4 @@
-/* Hearing Assist v4 "Subtitle" tokens. See DESIGN.md.
+/* Clarity v4 "Subtitle" tokens. See DESIGN.md.
    Graphite screens, a light page, one caption-yellow mark. Light by default; dark and
    "match device" via data-theme on <html>. light-dark() takes colors only. */
 :root { color-scheme: light; }

@@ -11,7 +11,7 @@ import './styles/ui.css';
 
 const AppRoot = lazy(retrying(() => import('./app/app')));
 const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-// "About Hearing Assist" in the app links to /?about, which shows the landing page even inside the Home Screen app.
+// "About Clarity" in the app links to /?about, which shows the landing page even inside the Home Screen app.
 const asked = () => new URLSearchParams(location.search).has('about');
 
 function Root() {
@@ -21,7 +21,7 @@ function Root() {
     <Route path="/new"><Redirect to="/app/new" replace /></Route>
     <Route path="/settings"><Redirect to="/app/settings" replace /></Route>
     <Route path="/session/:id">{({ id }) => <Redirect to={'/app/session/' + id} replace />}</Route>
-    <Route><Suspense fallback={<p className="boot" role="status">Opening Hearing Assist…</p>}><AppRoot /></Suspense></Route>
+    <Route><Suspense fallback={<p className="boot" role="status">Opening Clarity…</p>}><AppRoot /></Suspense></Route>
   </Switch>;
 }
 

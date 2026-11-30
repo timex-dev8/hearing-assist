@@ -23,7 +23,7 @@ export async function blocksToDocx(blocks: Block[], title: string): Promise<Blob
     }
   })];
   const doc = new Document({
-    creator: 'Hearing Assist', title,
+    creator: 'Clarity', title,
     styles: { default: { document: { run: { font, size: 24 } } } },
     numbering: { config: [
       { reference: 'bullets', levels: levels(LevelFormat.BULLET, i => ['•', '◦', '▪'][i % 3]) },

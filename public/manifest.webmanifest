@@ -1,6 +1,6 @@
 {
-  "name": "Hearing Assist",
-  "short_name": "Hearing Assist",
+  "name": "Clarity",
+  "short_name": "Clarity",
   "start_url": "/app",
   "display": "browser",
   "background_color": "#ffffff",

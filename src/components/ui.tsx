@@ -76,9 +76,11 @@ export function GlassIcon({ name, size = 24 }: { name: GlassName; size?: number 
 }
 
 /** A single-choice group drawn as chips or cards. Selection shows a check, never color alone. */
-export function Choice<T extends string>({ values, selected, onChange, label, names, details, icons: glyphs, classes, variant = 'chips', labelledBy }: {
+export function Choice<T extends string>({ values, selected, onChange, label, names, details, extras, icons: glyphs, classes, variant = 'chips', labelledBy }: {
   values: readonly T[]; selected: T; onChange: (v: T) => void; label?: string; labelledBy?: string; names?: Partial<Record<T, string>>;
-  details?: Partial<Record<T, string>>; icons?: Partial<Record<T, GlassName>>; classes?: Partial<Record<T, string>>; variant?: 'chips' | 'cards' | 'segmented';
+  /** One line under the name; `extras` adds a quieter second line. */
+  details?: Partial<Record<T, string>>; extras?: Partial<Record<T, string>>;
+  icons?: Partial<Record<T, GlassName>>; classes?: Partial<Record<T, string>>; variant?: 'chips' | 'cards' | 'segmented';
 }) {
   const id = useId();
   const { refs, onKeyDown } = useRoving(values, onChange);
@@ -88,12 +90,12 @@ export function Choice<T extends string>({ values, selected, onChange, label, na
       return <button key={value} ref={el => { refs.current[i] = el; }} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1}
         aria-describedby={details?.[value] ? id + i : undefined}
         className={['chip', on && 'on', classes?.[value]].filter(Boolean).join(' ')} onClick={() => onChange(value)} onKeyDown={e => onKeyDown(e, i)}>
-        {glyphs?.[value] && <span className="chip-icon"><GlassIcon name={glyphs[value]!} size={variant === 'cards' ? 32 : 20} /></span>}
+        {glyphs?.[value] && <span className="chip-icon"><GlassIcon name={glyphs[value]!} size={variant === 'cards' ? 40 : 20} /></span>}
         <span className="chip-text">
           <span className="chip-name">{names?.[value] ?? value}</span>
-          {details?.[value] && <span className="chip-detail" id={id + i}>{details[value]}</span>}
+          {details?.[value] && <span className="chip-detail" id={id + i}>{details[value]}{extras?.[value] && <span className="chip-extra">{extras[value]}</span>}</span>}
         </span>
-        {variant !== 'segmented' && <span className="chip-check" aria-hidden="true">{on && <Icon name="check" size={16} bold />}</span>}
+        {variant !== 'segmented' && <span className="chip-check" aria-hidden="true">{on && variant === 'chips' && <Icon name="check" size={16} bold />}</span>}
       </button>;
     })}
   </div>;

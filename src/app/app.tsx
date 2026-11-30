@@ -38,7 +38,9 @@ export default function AppRoot() {
   useEffect(() => { window.scrollTo(0, 0); }, [location]);
 
   const cards = useMemo(() => cardsFrom(sessions), [sessions]);
-  const due = dueCards(cards, progress).length;
+  const dueList = dueCards(cards, progress);
+  const due = dueList.length;
+  const dueFrom = new Set(dueList.map(c => c.sessionId)).size;
 
   async function persist(session: Session) {
     await store.save(session);
@@ -64,7 +66,7 @@ export default function AppRoot() {
         : <div className="empty">
           <Icon name="alert" size={40} />
           <p className="empty-title">This browser blocked saving</p>
-          <p className="empty-detail">Private Browsing can do this. Open Hearing Assist in a normal window to keep sessions.</p>
+          <p className="empty-detail">Private Browsing can do this. Open Clarity in a normal window to keep sessions.</p>
           <Button onClick={() => void load()}>Try again</Button>
         </div>}
     </Page>
@@ -72,7 +74,7 @@ export default function AppRoot() {
 
   return <Shell due={due}>
     <Switch>
-      <Route path="/app"><Home sessions={sessions} due={due} cards={cards.length} /></Route>
+      <Route path="/app"><Home sessions={sessions} due={due} dueFrom={dueFrom} cards={cards.length} /></Route>
       <Route path="/app/notes"><Library sessions={sessions} jobs={jobs} /></Route>
       <Route path="/app/new"><Capture initialMode={asMode(new URLSearchParams(search).get('mode') ?? 'Lecture')}
         onExit={() => navigate('/app', { replace: true })}

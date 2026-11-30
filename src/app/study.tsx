@@ -4,6 +4,7 @@ import { Page } from './shell';
 import { Button, Choice, GlassIcon, Icon } from '../components/ui';
 import { dueCards, type Card, type Progress } from '../study/cards';
 import { modeInfo } from '../notes/modes';
+import { formatTime } from '../util/time';
 
 type Deck = 'Due' | 'All';
 
@@ -39,15 +40,15 @@ export function Study({ cards, progress, onGrade }: { cards: Card[]; progress: P
     </div>
   </Page>;
 
-  return <Page title="Study" className="study" sub={<p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} · {due} due now</p>}>
-    <Choice label="Which cards" variant="segmented" values={['Due', 'All'] as Deck[]} selected={deck} onChange={start}
-      names={{ Due: 'Due now', All: 'All cards' }} />
+  return <Page title="Study" className="study" eyebrow={<p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} · {due} due now</p>}
+    actions={<Choice label="Which cards" variant="segmented" values={['Due', 'All'] as Deck[]} selected={deck} onChange={start}
+      names={{ Due: 'Due now', All: 'All cards' }} />}>
     {card ? <StudyCard key={card.id + ':' + queue.length} card={card} shown={shown} onShow={() => setShown(true)}
       position={cleared + 1} total={total} onGrade={grade} />
       : <div className="empty">
         <Icon name="check" size={40} bold />
         <p className="empty-title">{deck === 'Due' ? 'All caught up' : 'Round finished'}</p>
-        <p className="empty-detail">Cards you get right come back in a few days, then a week, so they stick.</p>
+        <p className="empty-detail">Cards you get right come back tomorrow, then in a few days, then a week, so they stick.</p>
         <Button kind="secondary" onClick={() => start('All')}>Study all cards</Button>
       </div>}
   </Page>;
@@ -64,17 +65,23 @@ function StudyCard({ card, shown, onShow, onGrade, position, total }: {
         <i style={{ transform: `scaleX(${total ? done / total : 0})` }} />
       </div>
     </div>
-    <h2 id="card-front" className="card-front">{card.front}</h2>
-    {shown ? <div className="card-back settle" aria-live="polite">
-      <p className="card-answer">{card.back}</p>
-      <blockquote className="quote-chip"><span><span className="visually-hidden">From the transcript: </span>{card.quote}</span></blockquote>
-      <Link href={'/app/session/' + card.sessionId} className="text-link" data-navigates>From {card.sessionTitle}</Link>
-    </div> : null}
+    <div className="flashcard-face">
+      <Link href={'/app/session/' + card.sessionId} className="card-source" aria-label={'From ' + card.sessionTitle} data-navigates>
+        <GlassIcon name={modeInfo[card.mode].icon} size={20} />{card.sessionTitle}</Link>
+      <h2 id="card-front" className="card-front">{card.front}</h2>
+      {shown ? <div className="card-back settle" aria-live="polite">
+        <p className="card-answer">{card.back}</p>
+        <blockquote className="quote-chip"><span><span className="visually-hidden">From the transcript: </span>“{card.quote}”</span>
+          {card.at != null && <Link href={'/app/session/' + card.sessionId + '?at=' + card.at} className="chip-time tabular" data-navigates>
+            <span className="visually-hidden">Open the transcript at </span>{formatTime(card.at)}</Link>}</blockquote>
+      </div> : null}
+    </div>
     <div className="card-actions">
       {shown ? <>
         <Button kind="secondary" size="lg" onClick={() => onGrade(false)}>Again</Button>
         <Button size="lg" icon="check" onClick={() => onGrade(true)}>Got it</Button>
       </> : <Button size="lg" onClick={onShow}>{card.kind === 'term' ? 'Show definition' : 'Show answer'}</Button>}
     </div>
+    <p className="meta card-why">Cards you get right come back tomorrow, then in a few days, then a week, so they stick.</p>
   </section>;
 }

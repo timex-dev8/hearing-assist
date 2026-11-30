@@ -8,19 +8,21 @@ test.describe('desktop', () => {
     await page.goto('/app');
     await ready(page);
     await expect(page.locator('.sidebar').getByText(/saved in this browser/i)).toHaveCount(0);
-    await page.locator('.sidebar').getByRole('link', { name: /Hearing Assist/ }).click();
+    await page.locator('.sidebar').getByRole('link', { name: /Clarity/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: /Every word/ })).toBeVisible();
   });
 
-  test('landing: the dark hero starts at the very top, and the nav stays on screen while scrolling', async ({ page }) => {
+  test('landing: a full-width frosted bar sits at the top and stays on screen while scrolling', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.l-hero')).toBeVisible();
-    expect(await page.locator('.l-hero').evaluate(el => el.getBoundingClientRect().top)).toBe(0);
+    const top = await page.locator('.l-nav').boundingBox();
+    expect(top!.y).toBe(0);
+    expect(top!.width).toBe(1440);
+    expect((await page.getByRole('banner').boundingBox())!.y).toBe(0);
     await page.mouse.wheel(0, 1500);
     await page.waitForTimeout(400);
     const bar = await page.getByRole('banner').boundingBox();
-    expect(bar!.y).toBeGreaterThanOrEqual(0);
-    expect(bar!.y).toBeLessThan(40);
+    expect(bar!.y).toBe(0);
   });
 });
 
@@ -30,7 +32,7 @@ test('as a Home Screen app, Settings → About still opens the landing page', as
   await expect(page).toHaveURL(/\/app$/); // opening the icon goes straight to the app
   await page.goto('/app/settings');
   await ready(page);
-  await page.getByRole('link', { name: 'About Hearing Assist' }).click();
+  await page.getByRole('link', { name: 'About Clarity' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Every word/ })).toBeVisible();
 });
 
@@ -42,4 +44,15 @@ test('on a phone, the end of Home is above the bottom bar, not under it', async 
   const lastBox = await last.boundingBox();
   const navBox = await page.locator('.bottom-nav').boundingBox();
   expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(navBox!.y);
+});
+
+test('the brand is Clarity everywhere a person sees it: tab title, install name, logo', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Clarity/);
+  const manifest = await (await page.request.get('/manifest.webmanifest')).json();
+  expect(manifest.name).toBe('Clarity');
+  expect(await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content')).toBe('Clarity');
+  const logo = page.locator('img[src="/logo.png"]').first();
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });

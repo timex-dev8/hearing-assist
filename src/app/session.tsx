@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useId, useRef, useState } from 'react';
-import { ActionSheet, Banner, Button, formatDate, formatTime, Icon, Spinner, spokenTime, Tabs, tabPanelProps, type SheetAction } from '../components/ui';
+import { useSearch } from 'wouter';
+import { ActionSheet, Banner, Button, formatDate, formatTime, GlassIcon, Icon, Spinner, spokenTime, Tabs, tabPanelProps, type SheetAction } from '../components/ui';
 import { Page } from './shell';
-import { ModeBadge } from './session-row';
+import { isMarked } from './session-row';
 import { ask } from '../ai/client';
 import type { NoteJob } from '../ai/use-notes';
 import { MISSED } from '../capture/use-capture';
@@ -64,6 +65,12 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
     setTab('Transcript');
     setFocusAt(at);
   }
+  // A study card links here with ?at=<ms>: open the transcript at that moment.
+  const search = useSearch();
+  useEffect(() => {
+    const at = new URLSearchParams(search).get('at');
+    if (at != null && /^\d+$/.test(at)) jump(Number(at));
+  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
   async function print() {
     setSheet('');
     setTab('Notes');
@@ -96,18 +103,20 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
       <Button kind="secondary" size="sm" icon="export" onClick={() => setSheet('export')}>Export</Button>
       <Button kind="secondary" size="sm" icon="more" label="More actions" onClick={() => setSheet('more')} />
     </>}
+    // The short parts never break inside; the date may wrap at very large text sizes.
     sub={<p className="session-sub">
-      <ModeBadge mode={session.mode} />
-      <span aria-hidden="true">{formatDate(session.startedAt)} · <span className="tabular">{formatTime(session.durationMs)}</span>{session.marks?.length ? ' · ' + session.marks.length + ' marked' : ''}</span>
-      <span className="visually-hidden">{formatDate(session.startedAt)}, {spokenTime(session.durationMs)}{session.marks?.length ? ', ' + session.marks.length + ' marked moments' : ''}</span>
+      <GlassIcon name={info.icon} size={20} />
+      <span aria-hidden="true">{[session.mode, formatDate(session.startedAt), formatTime(session.durationMs), session.marks?.length ? session.marks.length + ' marked' : '']
+        .filter(Boolean).map((part, i) => <span key={i} className={i === 1 ? 'tabular' : 'meta-part tabular'}>{i > 0 && ' · '}{part}</span>)}</span>
+      <span className="visually-hidden">{session.mode}, {formatDate(session.startedAt)}, {spokenTime(session.durationMs)}{session.marks?.length ? ', ' + session.marks.length + ' marked moments' : ''}</span>
     </p>}>
     <p className="visually-hidden" role="status">{notice}</p>
     {!!notice && <p className="toast" aria-hidden="true"><Icon name="check" size={18} bold />{notice}</p>}
     {!!error && <Banner>{error}</Banner>}
 
     {wide ? <div className="session-split">
-      <section className="split-main" aria-label="Notes">{notesPanel}</section>
-      <section className="split-side" aria-label="Transcript and questions">
+      <section className="card split-main" aria-label="Notes">{notesPanel}</section>
+      <section className="card split-side" aria-label="Transcript and questions">
         <Tabs label="Session view" base={base} values={['Transcript', 'Ask'] as const} selected={side as 'Transcript' | 'Ask'} onChange={setTab}
           names={{ Ask: 'Ask AI' }} counts={{ Transcript: spoken }} />
         <div {...tabPanelProps(base, side)} className="tab-panel">{panel(side)}</div>
@@ -182,7 +191,7 @@ function NotesPanel({ session, job, auto, onSave, onSource, onGenerate, onRewrit
 function TranscriptPanel({ session, focusAt, onFocused }: { session: Session; focusAt: number | null; onFocused: () => void }) {
   const list = useRef<HTMLOListElement>(null);
   const [flash, setFlash] = useState(-1);
-  const marked = (at: number) => (session.marks ?? []).some(m => at <= m + 1500 && at >= m - 12_000);
+  const marked = (at: number) => isMarked(session, at);
   const flags = flagsOf(session);
   useEffect(() => {
     if (focusAt == null) return;
@@ -200,9 +209,8 @@ function TranscriptPanel({ session, focusAt, onFocused }: { session: Session; fo
   return <ol className="transcript" ref={list}>
     {session.captions.map((line, i) => <li key={i} tabIndex={-1} className={(marked(line.at) ? 'marked' : '') + (flagged(line.at, flags) ? ' flagged' : '') + (flash === i ? ' flash' : '')}>
       <span className="cap-time tabular" aria-label={spokenTime(line.at)}>{formatTime(line.at)}</span>
-      {flags.includes(line.at) && <span className="cue-chip">Important</span>}
       {line.text === MISSED ? <span className="missed"><Icon name="alert" size={16} />Missed audio</span>
-        : <span className="caption-text">{marked(line.at) && <span className="cap-mark"><Icon name="mark" size={16} fill /><span className="visually-hidden">Marked: </span></span>}{marked(line.at) ? <span className="mk">{line.text}</span> : line.text}</span>}
+        : <span className="caption-text">{flags.includes(line.at) && <span className="cue-chip">Important</span>}{marked(line.at) && <span className="cap-mark"><Icon name="mark" size={16} fill /><span className="visually-hidden">Marked: </span></span>}{marked(line.at) ? <span className="mk">{line.text}</span> : line.text}</span>}
     </li>)}
   </ol>;
 }

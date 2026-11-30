@@ -218,9 +218,9 @@ for (const width of [390, 1280]) test(`landing and app lay out at ${width}px`, a
 test('pages have titles, one h1 and named landmarks', async ({ page }) => {
   await seed(page);
   const expected: [string, RegExp][] = [
-    ['/', /Hearing Assist/], ['/app', /^Home · Hearing Assist$/], ['/app/notes', /^Notes · Hearing Assist$/],
-    ['/app/session/1', /^Cell Biology · Hearing Assist$/], ['/app/new', /^New session · Hearing Assist$/],
-    ['/app/study', /^Study · Hearing Assist$/], ['/app/settings', /^Settings · Hearing Assist$/],
+    ['/', /Clarity/], ['/app', /^Home · Clarity$/], ['/app/notes', /^Notes · Clarity$/],
+    ['/app/session/1', /^Cell Biology · Clarity$/], ['/app/new', /^New session · Clarity$/],
+    ['/app/study', /^Study · Clarity$/], ['/app/settings', /^Settings · Clarity$/],
   ];
   for (const [path, title] of expected) {
     await open(page, path);

@@ -1,6 +1,7 @@
 import type { Mode, Session } from '../types';
+import { findTime } from '../notes/doc';
 
-export type Card = { id: string; sessionId: string; sessionTitle: string; mode: Mode; kind: 'term' | 'qa'; front: string; back: string; quote: string };
+export type Card = { id: string; sessionId: string; sessionTitle: string; mode: Mode; kind: 'term' | 'qa'; front: string; back: string; quote: string; at: number | null };
 export type Progress = Record<string, { box: number; due: number }>;
 
 const DAY = 86_400_000;
@@ -17,7 +18,7 @@ export function cardsFrom(sessions: Session[]): Card[] {
   return sessions.flatMap(session => (session.notes?.sections ?? []).flatMap(section =>
     section.kind === 'term' || section.kind === 'qa' ? section.items.filter(i => i.detail).map(item => ({
       id: session.id + ':' + hash(section.kind + item.text), sessionId: session.id, sessionTitle: session.title, mode: session.mode,
-      kind: section.kind as 'term' | 'qa', front: item.text, back: item.detail!, quote: item.quote,
+      kind: section.kind as 'term' | 'qa', front: item.text, back: item.detail!, quote: item.quote, at: findTime(item.quote, session.captions),
     })) : []));
 }
 

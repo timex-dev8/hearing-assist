@@ -17,10 +17,28 @@ test('Show answer reveals the answer, the quote and a link back to the session',
   await expect(card.locator('.card-answer')).toBeVisible();
   await expect(card.locator('blockquote.quote-chip')).toContainText('From the transcript');
   await expect(card.getByRole('link', { name: /^From / })).toBeVisible();
-  // v4: the card is white with a hairline, not a floating shadow.
-  const style = await card.evaluate(el => { const s = getComputedStyle(el); return { radius: s.borderRadius, shadow: s.boxShadow }; });
-  expect(style.radius).toBe('16px');
-  expect(style.shadow).toMatch(/^rgba\([^)]*\) 0px 0px 0px 1px inset$/); // the hairline ring only, no drop shadow
+  // Clarity: the face is a white card, radius 24, a hairline plus one soft shadow, with the session and its mode icon on top.
+  const face = card.locator('.flashcard-face');
+  const style = await face.evaluate(el => { const s = getComputedStyle(el); return { radius: s.borderRadius, shadow: s.boxShadow, bg: s.backgroundColor }; });
+  expect(style.radius).toBe('24px');
+  expect(style.bg).toBe('rgb(255, 255, 255)');
+  expect(style.shadow).toContain('inset');
+  expect(style.shadow.split('rgba').length).toBe(3); // the hairline and one soft shadow
+  await expect(face.locator('img.glass-icon[src$="graduation-cap.png"]')).toHaveCount(1);
+  await expect(card).toContainText('Cards you get right come back tomorrow, then in a few days');
+});
+
+test('the quote carries its time; the link opens the session at that moment in the transcript', async ({ page }) => {
+  await openStudy(page);
+  const card = page.locator('.flashcard');
+  await card.getByRole('button', { name: /^Show/ }).click();
+  const quote = (await card.locator('blockquote.quote-chip').textContent())!.replace('From the transcript: ', '').replace(/[“”]/g, '').replace(/Open the transcript at.*$/, '').trim();
+  const time = card.locator('blockquote.quote-chip').getByRole('link', { name: /^Open the transcript at \d+:\d\d$/ });
+  await expect(time).toBeVisible();
+  await time.click();
+  await expect(page).toHaveURL(/\/app\/session\/[^?]+\?at=\d+/);
+  await expect(page.getByRole('tab', { name: /Transcript/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator(':focus')).toContainText(quote.slice(0, 20));
 });
 
 test('Got it moves on to the next card, which slides in from the right', async ({ page }) => {

@@ -86,6 +86,9 @@ test('caption style buttons switch the example', async ({ page }) => {
   await group.getByRole('button', { name: 'Classic' }).click();
   await expect(group.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
   await expect(group.getByRole('button', { name: 'Default' })).toHaveAttribute('aria-pressed', 'false');
+  // The chosen style is unmistakable: an ink fill with white text, like the app's filter chips.
+  await expect(group.getByRole('button', { name: 'Classic' })).toHaveCSS('background-color', 'rgb(20, 21, 24)');
+  await expect(group.getByRole('button', { name: 'Classic' })).toHaveCSS('color', 'rgb(255, 255, 255)');
 });
 
 test.describe('phone navigation', () => {
@@ -141,33 +144,35 @@ test.describe('wide navigation', () => {
   });
 });
 
-test.describe('how it works, in the iPhone frame', () => {
-  test('choosing a step shows its screen on the phone', async ({ page }) => {
-    await page.goto('/'); await ready(page);
-    const step = page.getByRole('button', { name: /Get notes that quote the room/ });
-    await step.click();
-    await expect(step).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: /Start a session/ })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.l-phone [data-screen="notes"]')).toBeVisible();
-    await expect(page.locator('.l-phone [data-screen="start"]')).toBeHidden();
-  });
+test('how it works is four step cards, each with a number, a glass icon and a line', async ({ page }) => {
+  await page.goto('/'); await ready(page);
+  const steps = page.getByRole('region', { name: 'From the lecture hall to your notes' }).getByRole('listitem');
+  await expect(steps).toHaveCount(4);
+  await expect(steps.nth(0)).toContainText('Start a session');
+  await expect(steps.nth(3)).toContainText('Study it later');
+  for (const icon of ['graduation-cap', 'microphone', 'note', 'cards']) {
+    await expect(page.locator(`#how img[src$="${icon}.png"]`)).toHaveCount(1);
+  }
+  await expect(page.locator('.l-phone, .l-iphone')).toHaveCount(0);
+});
 
-  test('on a wide screen, scrolling a step to the middle selects it', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 860 });
-    await page.goto('/'); await ready(page);
-    const step = page.getByRole('button', { name: /Study it later/ });
-    await step.evaluate(el => el.scrollIntoView({ block: 'center' }));
-    await expect(step).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.l-phone-col')).toHaveCSS('position', 'sticky');
-    await expect(page.locator('.l-phone [data-screen="study"]')).toBeVisible();
-  });
+test('the page is white, and the hero demo sits on a liquid-glass card with a yellow corner light', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/'); await ready(page);
+  await expect(page.locator('.l-hero')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const card = page.locator('.l-demo');
+  await expect(card).toHaveCSS('backdrop-filter', /blur\(28px\)/);
+  await expect(card).toHaveCSS('background-image', /linear-gradient/);
+  await expect(page.locator('.l-demo-light')).toHaveCount(1);
+  await expect(page.locator('.l-live')).toHaveCSS('color', 'rgb(31, 122, 74)');
+  await expect(page.locator('.glass-d')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Before your first class' })).toBeVisible();
+  await expect(page.locator('.l-end').getByRole('link', { name: 'Open the app' })).toHaveCSS('background-color', 'rgb(20, 21, 24)');
+});
 
-  test('on a phone the frame scrolls with the page', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/'); await ready(page);
-    const position = await page.locator('.l-phone-col').evaluate(el => getComputedStyle(el).position);
-    expect(position).not.toBe('sticky');
-    const island = await page.locator('.l-phone').evaluate(el => getComputedStyle(el, '::after').content);
-    expect(island).not.toBe('none');
-  });
+test('with More Contrast the glass card turns solid white', async ({ page }) => {
+  await page.emulateMedia({ contrast: 'more' });
+  await page.goto('/'); await ready(page);
+  await expect(page.locator('.l-demo')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.l-demo')).toHaveCSS('background-image', 'none');
 });

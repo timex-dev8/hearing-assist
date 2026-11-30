@@ -30,7 +30,9 @@ export function Library({ sessions, jobs }: { sessions: Session[]; jobs: Record<
     </div>
   </Page>;
 
-  return <Page title="Notes" className="library">
+  const count = shown.length === sessions.length ? sessions.length + (sessions.length === 1 ? ' session' : ' sessions')
+    : shown.length + ' of ' + sessions.length + ' sessions';
+  return <Page title="Notes" className="library" eyebrow={<p role="status">{count}</p>}>
     <div className="library-tools">
       <label className="search" htmlFor={searchId}>
         <Icon name="search" size={20} />
@@ -40,8 +42,6 @@ export function Library({ sessions, jobs }: { sessions: Session[]; jobs: Record<
       </label>
       <Choice label="Filter by mode" values={['All', ...modes] as Filter[]} selected={filter} onChange={setFilter} classes={modeClasses} />
     </div>
-    <p className="meta count" role="status">{shown.length === sessions.length ? sessions.length + (sessions.length === 1 ? ' session' : ' sessions')
-      : shown.length + ' of ' + sessions.length + ' sessions'}</p>
     {!shown.length && <div className="empty small">
       <p className="empty-title">Nothing matches{q ? ' “' + query.trim() + '”' : ''}</p>
       <Button kind="secondary" size="sm" onClick={() => { setQuery(''); setFilter('All'); }}>Clear search</Button>

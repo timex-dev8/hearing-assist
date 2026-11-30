@@ -1,4 +1,4 @@
-# Hearing Assist
+# Clarity
 
 Live captions for lectures and meetings, made for phones. Start with everyone's consent, read speech as it is transcribed, then save the transcript in your browser. Optional AI notes and questions are always backed by an exact quote from the transcript.
 
