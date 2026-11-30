@@ -124,7 +124,7 @@ export function Landing() {
               {whoFor.map(([name, title]) => <li key={name}><img src={icon(name)} alt="" width={24} height={24} />{title}</li>)}
             </ul>
             <div className="l-acts">
-              <Link href="/app" className="l-btn">Open the app</Link>
+              <Link href="/app" className="l-btn lg">Open the app</Link>
               <a href="#how" className="l-text-btn">See how it works</a>
             </div>
             <p className="l-fine">Safari and Chrome. No account, no meeting bot.</p>

@@ -37,6 +37,7 @@
 }
 .landing a.l-btn { color: var(--p1); text-decoration: none; }
 .l-btn.sm { min-height: 40px; padding: 0 18px; font-size: 0.9375rem; }
+.l-btn.lg { min-height: 60px; padding: 0 34px; font-size: 1.125rem; border-radius: 14px; }
 .l-btn.block { width: 100%; }
 .l-btn:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { .landing a.l-btn:hover { background: #2a2b30; } }
