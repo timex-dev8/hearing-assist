@@ -31,15 +31,15 @@ test('clips cut at a pause after the minimum length, and always by the maximum',
   assert.equal(chunker.flush(), null);
 });
 
-test('fallback clips: a pause after 5 s cuts, nothing runs past 8 s (about 8–12 requests a minute, inside free-tier limits)', () => {
+test('fallback clips: a pause after 8 s cuts, nothing runs past 12 s (about 5–7 requests a minute, easier on the free tier)', () => {
   const chunker = new Chunker();
-  assert.equal(chunker.push(tone(3.2, 0.3)), null);
+  assert.equal(chunker.push(tone(5.2, 0.3)), null);
   assert.equal(chunker.push(tone(0.3, 0)), null, 'too short to cut yet');
-  assert.equal(chunker.push(tone(1.7, 0.3)), null);
+  assert.equal(chunker.push(tone(2.7, 0.3)), null);
   const atPause = chunker.push(tone(0.3, 0));
-  assert.ok(atPause && atPause.samples.length / RATE < 5.6);
-  assert.equal(chunker.push(tone(7, 0.3)), null);
-  assert.equal(chunker.push(tone(1, 0.3))?.samples.length, 8 * RATE);
+  assert.ok(atPause && atPause.samples.length / RATE < 8.6);
+  assert.equal(chunker.push(tone(11, 0.3)), null);
+  assert.equal(chunker.push(tone(1, 0.3))?.samples.length, 12 * RATE);
 });
 
 test('live frames are 16-bit PCM: 100 ms at 16 kHz is 3,200 bytes, clamped to the 16-bit range', () => {

@@ -76,11 +76,18 @@ export default function DocEditor({ doc, label, onChange, onSource }: {
     editorProps: { attributes: { class: 'doc-body', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' } },
     onUpdate: ({ editor: e }) => {
       clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => onChange(e.getJSON() as DocNode), 500);
+      timer.current = window.setTimeout(() => { timer.current = 0; onChange(e.getJSON() as DocNode); }, 500);
     },
+    // Leaving the page for a button (say, Write notes with AI) saves what was just typed first.
+    onBlur: ({ editor: e }) => flush(e.getJSON() as DocNode),
   });
+  function flush(latest: DocNode) {
+    if (!timer.current) return;
+    clearTimeout(timer.current); timer.current = 0;
+    onChange(latest);
+  }
   // Save what was typed if the student leaves within the debounce window.
-  useEffect(() => () => { if (timer.current && editor) { clearTimeout(timer.current); onChange(editor.getJSON() as DocNode); } }, [editor]);
+  useEffect(() => () => { if (editor) flush(editor.getJSON() as DocNode); }, [editor]);
   function source(target: EventTarget) {
     const el = (target as HTMLElement).closest?.('[data-source]') as HTMLElement | null;
     if (!el) return false;

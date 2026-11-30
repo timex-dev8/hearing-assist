@@ -6,7 +6,7 @@ import { isMarked } from './session-row';
 import { ask } from '../ai/client';
 import type { NoteJob } from '../ai/use-notes';
 import { MISSED } from '../capture/use-capture';
-import { blankDoc, docToHtml, notesToDoc } from '../notes/doc';
+import { blankDoc, docToHtml, docToText, notesToDoc } from '../notes/doc';
 import { ErrorBoundary } from '../components/error-boundary';
 import { lazyRetrying } from '../util/lazy-retry';
 import { flagged, flagsOf } from '../capture/cues';
@@ -43,6 +43,9 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
   const [error, setError] = useState('');
   const [focusAt, setFocusAt] = useState<number | null>(null);
   const latest = useRef(session);
+  // The editor reads its doc once; when AI notes replace the page, a new key opens them fresh.
+  const [docKey, setDocKey] = useState(0);
+  const replace = (s: Session) => generate(s, true).then(() => setDocKey(k => k + 1));
   latest.current = session;
   const base = useId().replace(/:/g, '');
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(''), 3000); return () => clearTimeout(t); }, [notice]);
@@ -58,7 +61,20 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
     try { await work(); setNotice(done); } catch (e) { if ((e as Error)?.name !== 'AbortError') setError(failed); }
   }
   function saveDoc(doc: DocNode) {
-    void onUpdate({ ...latest.current, doc, docEditedAt: Date.now() }).catch(() => setError('Couldn’t save your notes in this browser. Copy them somewhere safe.'));
+    latest.current = { ...latest.current, doc, docEditedAt: Date.now() }; // read before the save lands, by writeWithAI
+    void onUpdate(latest.current).catch(() => setError('Couldn’t save your notes in this browser. Copy them somewhere safe.'));
+  }
+  /** From a page the student started blank: an untouched page just gives way to AI notes; typed notes are only replaced after a confirm. */
+  function writeWithAI() {
+    const current = latest.current;
+    if (current.doc && docToText(current.doc).trim()) return setSheet('rewrite');
+    const cleared = { ...current, doc: undefined, docEditedAt: undefined };
+    void onUpdate(cleared).then(() => { if (cleared.allowAI) void generate(cleared); }).catch(() => setError('Couldn’t save that choice.'));
+  }
+  function replaceWithAI() {
+    setSheet('');
+    const next = { ...latest.current, allowAI: true };
+    void (latest.current.allowAI ? Promise.resolve() : onUpdate(next)).then(() => replace(next)).catch(() => setError('Couldn’t save that choice.'));
   }
   function jump(at: number | null) {
     if (at == null) return;
@@ -91,7 +107,7 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
   ];
 
   const notesPanel = <NotesPanel session={session} job={job} auto={auto} onSave={saveDoc} onSource={jump}
-    onGenerate={() => void generate(session)} onRewrite={() => session.docEditedAt ? setSheet('rewrite') : void generate(session, true)}
+    onGenerate={() => void generate(session)} onRewrite={() => session.docEditedAt ? setSheet('rewrite') : void replace(session)} onWriteAI={writeWithAI} docKey={docKey}
     onAllow={() => void onUpdate({ ...session, allowAI: true }).then(() => generate({ ...session, allowAI: true })).catch(() => setError('Couldn’t save that choice.'))}
     onBlank={() => saveDoc(blankDoc())} />;
   const transcriptPanel = <TranscriptPanel session={session} focusAt={focusAt} onFocused={() => setFocusAt(null)} />;
@@ -135,22 +151,24 @@ export function SessionScreen({ session: saved, auto, job, generate, onUpdate, o
       message="The transcript and notes will be deleted from this browser. This can’t be undone."
       actions={[{ label: 'Delete session', icon: 'trash', destructive: true, onSelect: () => { setSheet(''); void onDelete().catch(() => setError('Couldn’t delete. Try again.')); } }]} />
     <ActionSheet open={sheet === 'rewrite'} onClose={() => setSheet('')} title="Replace your notes?"
-      message="AI will write fresh notes from the transcript. Your edits to these notes will be lost."
-      actions={[{ label: 'Replace with new notes', icon: 'sparkle', destructive: true, onSelect: () => { setSheet(''); void generate(session, true); } }]} />
+      message={(session.notes ? 'AI will write fresh notes from the transcript. Your edits to these notes will be lost.' : 'AI will write notes from the transcript. What you typed here will be replaced.')
+        + (session.allowAI ? '' : ' The transcript is sent to Google Gemini. Nothing is kept on the server.')}
+      actions={[{ label: 'Replace with new notes', icon: 'sparkle', destructive: true, onSelect: replaceWithAI }]} />
     <RenameDialog open={renaming} title={session.title} onClose={() => setRenaming(false)}
       onSave={title => { setRenaming(false); void onUpdate({ ...session, title }).then(() => setNotice('Renamed.'), () => setError('Couldn’t rename.')); }} />
   </Page>;
 }
 
-function NotesPanel({ session, job, auto, onSave, onSource, onGenerate, onRewrite, onAllow, onBlank }: {
-  session: Session; job?: NoteJob; auto: boolean; onSave: (doc: DocNode) => void; onSource: (at: number | null, quote: string) => void;
-  onGenerate: () => void; onRewrite: () => void; onAllow: () => void; onBlank: () => void;
+function NotesPanel({ session, job, auto, docKey, onSave, onSource, onGenerate, onRewrite, onWriteAI, onAllow, onBlank }: {
+  session: Session; job?: NoteJob; auto: boolean; docKey: number; onSave: (doc: DocNode) => void; onSource: (at: number | null, quote: string) => void;
+  onGenerate: () => void; onRewrite: () => void; onWriteAI: () => void; onAllow: () => void; onBlank: () => void;
 }) {
   const info = modeInfo[session.mode];
   if (session.doc) return <article className="doc-page">
     <div className="doc-note">
       <span>{session.notes ? <><Icon name="sparkle" size={16} fill />{session.mode} notes from the transcript. Edit anything; it saves as you type.</> : 'Your notes. They save as you type.'}</span>
       {session.allowAI && session.notes && <Button kind="quiet" size="sm" icon="sparkle" disabled={job?.busy} onClick={onRewrite}>{job?.busy ? 'Rewriting…' : 'Rewrite'}</Button>}
+      {!session.notes && <Button kind="quiet" size="sm" icon="sparkle" disabled={job?.busy} onClick={onWriteAI}>{job?.busy ? 'Writing…' : 'Write notes with AI'}</Button>}
     </div>
     {!!job?.error && <Banner>{job.error}</Banner>}
     <ErrorBoundary fallback={retry => <>
@@ -160,7 +178,7 @@ function NotesPanel({ session, job, auto, onSave, onSource, onGenerate, onRewrit
       <div className="doc-body" dangerouslySetInnerHTML={{ __html: docToHtml(session.doc!) }} />
     </>}>
       <Suspense fallback={<p className="working" role="status"><Spinner />Opening the editor…</p>}>
-        <DocEditor doc={session.doc} label={'Notes for ' + session.title} onChange={onSave} onSource={onSource} />
+        <DocEditor key={docKey} doc={session.doc} label={'Notes for ' + session.title} onChange={onSave} onSource={onSource} />
       </Suspense>
     </ErrorBoundary>
   </article>;

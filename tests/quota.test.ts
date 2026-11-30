@@ -24,3 +24,17 @@ test('a daily limit or a long wait is not retried on the server: it goes back to
   await assert.rejects(withQuotaRetry(async () => { throw geminiLimit('PerDay', '5s'); }, { maxWaitS: 20, sleep }), { status: 429 });
   await assert.rejects(withQuotaRetry(async () => { throw geminiLimit('PerMinute', '45s'); }, { maxWaitS: 20, sleep }), { status: 429 });
 });
+
+test('Google being overloaded (503) is tried once more after a short pause', async () => {
+  const waits: number[] = [];
+  let calls = 0;
+  const overloaded = () => Object.assign(new Error('The model is overloaded. Please try again later.'), { status: 503 });
+  const result = await withQuotaRetry(async () => { if (calls++ === 0) throw overloaded(); return 'notes'; },
+    { maxWaitS: 20, sleep: async ms => { waits.push(ms); } });
+  assert.equal(result, 'notes');
+  assert.deepEqual(waits, [2_000]);
+  // Still overloaded on the second try: that goes back to the browser.
+  calls = 0;
+  await assert.rejects(withQuotaRetry(async () => { calls++; throw overloaded(); }, { maxWaitS: 20, sleep: async () => {} }), { status: 503 });
+  assert.equal(calls, 2);
+});

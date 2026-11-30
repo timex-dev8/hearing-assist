@@ -59,7 +59,7 @@ export class Chunker {
   private length = 0;
   private quiet = 0;
   private loudest = 0;
-  constructor(private min = 5, private max = 8, private silence = 0.012) {}
+  constructor(private min = 8, private max = 12, private silence = 0.012) {}
   /** Returns a finished clip when it's time to cut, otherwise null. */
   push(samples: Float32Array): { samples: Float32Array; loudest: number } | null {
     this.parts.push(samples); this.length += samples.length;
