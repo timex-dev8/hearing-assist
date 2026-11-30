@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheet, Banner, Button, Choice, formatTime, GlassIcon, Icon, RecordButton, spokenTime, Switch, Waveform } from '../components/ui';
 import { Page, useImmersive } from './shell';
 import { MISSED, useCapture } from '../capture/use-capture';
@@ -48,8 +48,22 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
 
   // Follow the newest words, including the line still being spoken as it grows. An instant jump:
   // smooth scrolling lags behind live text and its in-between scroll events would switch following off.
+  // Like synced lyrics, the lines then glide up into place instead of jumping: see glideLines.
   const partial = cap.transcript.partial?.text;
-  useEffect(() => { if (follow) list.current?.scrollTo({ top: list.current.scrollHeight }); }, [captions.length, partial, cap.pending, follow]);
+  const lines = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ i: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = list.current, box = lines.current;
+    if (!el || !box) return;
+    if (follow) el.scrollTo({ top: el.scrollHeight });
+    // Where a line sits on screen, leaving out any glide still running.
+    const at = (node: HTMLElement) => node.getBoundingClientRect().top - new DOMMatrixReadOnly(getComputedStyle(box).transform).m42;
+    const prev = anchor.current;
+    const node = prev && box.querySelector<HTMLElement>(`[data-i="${prev.i}"]`);
+    if (follow && node) glideLines(box, prev.top - at(node));
+    const last = box.querySelector<HTMLElement>(`[data-i="${captions.length - 1}"]`);
+    anchor.current = last ? { i: captions.length - 1, top: at(last) } : null;
+  }, [captions.length, partial, cap.pending, follow]);
   useEffect(() => {
     if (!capturing || saving) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -146,14 +160,16 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
     <p className="visually-hidden" aria-live="assertive">{said}</p>
     <div className="transcript-live" ref={list} tabIndex={0} role="log" aria-label="Live captions"
       onScroll={e => { const el = e.currentTarget; const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd !== follow) setFollow(atEnd); }}>
+      <div className="live-clip"><div className="live-lines" ref={lines}>
       {!captions.length && !cap.pending && <p className="live-hint">{stopped ? 'No speech was captured.' : 'Captions appear as people speak.'}</p>}
       {captions.map((line, i) => line.text === MISSED
-        ? <p key={i} className="missed"><Icon name="alert" size={18} />Missed audio</p>
-        : <p key={i} className={'caption' + (i === captions.length - 1 ? ' newest settle' : i < captions.length - 2 ? ' settled' : ' recent') + (marked(line.at) ? ' marked' : '') + (flagged(line.at, flags) ? ' flagged' : '')}>
+        ? <p key={i} data-i={i} className="missed"><Icon name="alert" size={18} />Missed audio</p>
+        : <p key={i} data-i={i} className={'caption' + (i === captions.length - 1 ? ' newest settle' : i < captions.length - 2 ? ' settled' : ' recent') + (marked(line.at) ? ' marked' : '') + (flagged(line.at, flags) ? ' flagged' : '')}>
           {i < cap.transcript.final.length && flags.includes(line.at) && <span className="cue-chip">Important</span>}
           {marked(line.at) && <span className="cap-mark"><Icon name="mark" size={18} fill /><span className="visually-hidden">Marked: </span></span>}
           {prefs.timestamps && <span className="cap-time tabular">{formatTime(line.at)}</span>}{i === captions.length - 1 ? <Words text={line.text} /> : line.text}</p>)}
       {cap.pending > 0 && <p className="caption typing" aria-hidden="true"><i /><i /><i /></p>}
+      </div></div>
     </div>
     {!follow && <button type="button" className="jump" onClick={() => setFollow(true)}><Icon name="down" size={18} bold />Jump to live</button>}
     <footer className="live-dock">
@@ -181,6 +197,24 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
         { label: 'Discard captions', destructive: true, onSelect: () => { setLeaving(false); onExit(); } },
       ]} />
   </div>;
+}
+
+/**
+ * The captions moved up by `shift` px (a new line arrived, or the newest one wrapped). Draw them where they were and
+ * glide them into place, transform only. A glide already running is picked up from where it is, so fast speech
+ * reads as one continuous drift rather than a series of restarts. Reduce Motion keeps the instant move.
+ */
+const GLIDE = { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }; // var(--ease)
+function glideLines(box: HTMLElement, shift: number) {
+  if (Math.abs(shift) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let from = shift;
+  for (const running of box.getAnimations()) {
+    from += new DOMMatrixReadOnly(getComputedStyle(box).transform).m42;
+    running.cancel();
+  }
+  // Never glide farther than the screen: a long pause then a burst of text just appears.
+  from = Math.max(-window.innerHeight, Math.min(window.innerHeight, from));
+  box.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], GLIDE);
 }
 
 /**
