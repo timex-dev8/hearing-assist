@@ -17,6 +17,9 @@ export interface Store {
   savePreferences(prefs: Preferences): Promise<void>;
   loadProgress(): Promise<Progress>;
   saveProgress(progress: Progress): Promise<void>;
+  /** The sessions the student chose to study. Cards are made only from these. */
+  loadDecks(): Promise<string[]>;
+  saveDecks(ids: string[]): Promise<void>;
   /** Ask for durable storage so the browser doesn't clear sessions when space is low. */
   keep(): void;
 }

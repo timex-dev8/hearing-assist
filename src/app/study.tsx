@@ -2,15 +2,66 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { Page } from './shell';
 import { Button, Choice, GlassIcon, Icon } from '../components/ui';
-import { dueCards, type Card, type Progress } from '../study/cards';
+import { dueCards, type Card, type Progress, type Topic } from '../study/cards';
 import { modeInfo } from '../notes/modes';
 import { formatTime } from '../util/time';
 
-type Deck = 'Due' | 'All';
+type Which = 'Due' | 'All';
 
-export function Study({ cards, progress, onGrade }: { cards: Card[]; progress: Progress; onGrade: (id: string, gotIt: boolean) => void }) {
-  const pick = (d: Deck) => (d === 'Due' ? dueCards(cards, progress) : cards).map(c => c.id);
-  const [deck, setDeck] = useState<Deck>('Due');
+/**
+ * Study starts with a choice: which sessions to make cards from. Nothing is made until the student picks; the choice
+ * is kept, and Topics changes it.
+ */
+export function Study({ cards, topics, chosen, onChoose, progress, onGrade }: {
+  cards: Card[]; topics: Topic[]; chosen: string[]; onChoose: (ids: string[]) => void;
+  progress: Progress; onGrade: (id: string, gotIt: boolean) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  if (!topics.length) return <Page title="Study">
+    <div className="empty">
+      <GlassIcon name="cards" size={56} />
+      <p className="empty-title">Cards come from your notes</p>
+      <p className="empty-detail">Lecture and presentation notes include key terms and “Check yourself” questions. Choose which sessions to study, and they become flashcards.</p>
+      <Button href="/app/notes" kind="secondary">Go to Notes</Button>
+    </div>
+  </Page>;
+  if (picking || !cards.length) return <TopicPicker topics={topics} chosen={chosen}
+    onCancel={cards.length ? () => setPicking(false) : undefined}
+    onDone={ids => { onChoose(ids); setPicking(false); }} />;
+  return <Deck cards={cards} progress={progress} onGrade={onGrade} onTopics={() => setPicking(true)} />;
+}
+
+function TopicPicker({ topics, chosen, onDone, onCancel }: {
+  topics: Topic[]; chosen: string[]; onDone: (ids: string[]) => void; onCancel?: () => void;
+}) {
+  const [picked, setPicked] = useState(() => new Set(chosen.filter(id => topics.some(t => t.id === id))));
+  const count = topics.filter(t => picked.has(t.id)).reduce((n, t) => n + t.count, 0);
+  const toggle = (id: string) => setPicked(p => { const next = new Set(p); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const all = picked.size === topics.length;
+  return <Page title="Study" className="study" sub={<p>Choose the sessions to make flashcards from.</p>}
+    actions={<Button kind="quiet" size="sm" onClick={() => setPicked(all ? new Set() : new Set(topics.map(t => t.id)))}>{all ? 'Clear all' : 'Select all'}</Button>}>
+    <fieldset className="topics">
+      <legend className="visually-hidden">Sessions to study</legend>
+      <div className="card list">
+        {topics.map(t => <label key={t.id} className="list-row pressable topic-row">
+          <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
+          <GlassIcon name={modeInfo[t.mode].icon} size={24} />
+          <span className="row-text"><span className="row-title">{t.title}</span><span className="row-detail">{t.mode}</span></span>
+          <span className="meta tabular">{t.count} {t.count === 1 ? 'card' : 'cards'}</span>
+        </label>)}
+      </div>
+    </fieldset>
+    <div className="topics-bar">
+      {onCancel && <Button kind="secondary" onClick={onCancel}>Cancel</Button>}
+      <Button icon="study" disabled={!picked.size} onClick={() => onDone(topics.filter(t => picked.has(t.id)).map(t => t.id))}>
+        {picked.size ? `Study ${count} ${count === 1 ? 'card' : 'cards'}` : 'Choose a session'}</Button>
+    </div>
+  </Page>;
+}
+
+function Deck({ cards, progress, onGrade, onTopics }: { cards: Card[]; progress: Progress; onGrade: (id: string, gotIt: boolean) => void; onTopics: () => void }) {
+  const pick = (d: Which) => (d === 'Due' ? dueCards(cards, progress) : cards).map(c => c.id);
+  const [deck, setDeck] = useState<Which>('Due');
   // The round is fixed when it starts: "Got it" removes the card, "Again" moves it to the end.
   const [queue, setQueue] = useState<string[]>(() => pick('Due'));
   const [total, setTotal] = useState(queue.length);
@@ -19,7 +70,7 @@ export function Study({ cards, progress, onGrade }: { cards: Card[]; progress: P
   const card = cards.find(c => c.id === queue[0]);
   const due = dueCards(cards, progress).length;
 
-  function start(next: Deck) {
+  function start(next: Which) {
     const q = pick(next);
     setDeck(next); setQueue(q); setTotal(q.length); setCleared(0); setShown(false);
   }
@@ -31,18 +82,9 @@ export function Study({ cards, progress, onGrade }: { cards: Card[]; progress: P
     setShown(false);
   }
 
-  if (!cards.length) return <Page title="Study">
-    <div className="empty">
-      <GlassIcon name="cards" size={56} />
-      <p className="empty-title">Cards come from your notes</p>
-      <p className="empty-detail">Lecture and presentation notes include key terms and “Check yourself” questions. They show up here as flashcards.</p>
-      <Button href="/app/notes" kind="secondary">Go to Notes</Button>
-    </div>
-  </Page>;
-
   return <Page title="Study" className="study" eyebrow={<p>{cards.length} {cards.length === 1 ? 'card' : 'cards'} · {due} due now</p>}
-    actions={<Choice label="Which cards" variant="segmented" values={['Due', 'All'] as Deck[]} selected={deck} onChange={start}
-      names={{ Due: 'Due now', All: 'All cards' }} />}>
+    actions={<div className="study-actions"><Choice label="Which cards" variant="segmented" values={['Due', 'All'] as Which[]} selected={deck} onChange={start}
+      names={{ Due: 'Due now', All: 'All cards' }} /><Button kind="secondary" size="sm" onClick={onTopics}>Topics</Button></div>}>
     {card ? <StudyCard key={card.id + ':' + queue.length} card={card} shown={shown} onShow={() => setShown(true)}
       position={cleared + 1} total={total} onGrade={grade} />
       : <div className="empty">
@@ -71,9 +113,9 @@ function StudyCard({ card, shown, onShow, onGrade, position, total }: {
       <h2 id="card-front" className="card-front">{card.front}</h2>
       {shown ? <div className="card-back settle" aria-live="polite">
         <p className="card-answer">{card.back}</p>
-        <blockquote className="quote-chip"><span><span className="visually-hidden">From the transcript: </span>“{card.quote}”</span>
+        {card.quote.trim() && <blockquote className="quote-chip"><span><span className="visually-hidden">From the transcript: </span>“{card.quote}”</span>
           {card.at != null && <Link href={'/app/session/' + card.sessionId + '?at=' + card.at} className="chip-time tabular" data-navigates>
-            <span className="visually-hidden">Open the transcript at </span>{formatTime(card.at)}</Link>}</blockquote>
+            <span className="visually-hidden">Open the transcript at </span>{formatTime(card.at)}</Link>}</blockquote>}
       </div> : null}
     </div>
     <div className="card-actions">

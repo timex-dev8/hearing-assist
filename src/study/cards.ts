@@ -13,14 +13,19 @@ function hash(text: string) {
   return (h >>> 0).toString(36);
 }
 
-/** Study cards are the key terms and check-yourself questions of every session's notes. */
-export function cardsFrom(sessions: Session[]): Card[] {
-  return sessions.flatMap(session => (session.notes?.sections ?? []).flatMap(section =>
+/** Study cards are the key terms and check-yourself questions of the chosen sessions' notes (all of them if `chosen` is left out). */
+export function cardsFrom(sessions: Session[], chosen?: readonly string[]): Card[] {
+  return sessions.filter(s => !chosen || chosen.includes(s.id)).flatMap(session => (session.notes?.sections ?? []).flatMap(section =>
     section.kind === 'term' || section.kind === 'qa' ? section.items.filter(i => i.detail).map(item => ({
       id: session.id + ':' + hash(section.kind + item.text), sessionId: session.id, sessionTitle: session.title, mode: session.mode,
       kind: section.kind as 'term' | 'qa', front: item.text, back: item.detail!, quote: item.quote, at: findTime(item.quote, session.captions),
     })) : []));
 }
+
+export type Topic = { id: string; title: string; mode: Mode; count: number };
+/** Sessions whose notes can make cards, newest first, with how many cards each would make. */
+export const topicsFrom = (sessions: Session[]): Topic[] => sessions
+  .map(s => ({ id: s.id, title: s.title, mode: s.mode, count: cardsFrom([s]).length })).filter(t => t.count > 0);
 
 export const dueCards = (cards: Card[], progress: Progress, now = Date.now()) =>
   cards.filter(card => (progress[card.id]?.due ?? 0) <= now);

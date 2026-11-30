@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ready, stubApi } from './helpers';
-import { seed } from './fixtures';
+import { chooseTopics, seed } from './fixtures';
 
 test.beforeEach(async ({ page }) => { await stubApi(page); });
 
@@ -30,6 +30,9 @@ test('Start a session is a light block of four mode tiles with glass icons; pick
 test('with sessions: Continue and Review sit side by side, and Recent rows carry the mode icon', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seed(page);
+  await expect(page.getByRole('link', { name: /Review/ })).toContainText('Choose topics'); // no cards until topics are chosen
+  await chooseTopics(page);
+  await page.goto('/app');
   const cont = page.getByRole('link', { name: /Pick up where you left off/ });
   const review = page.getByRole('link', { name: /Review/ }).filter({ hasText: 'Start review' });
   await expect(cont).toContainText('Cell Biology');
@@ -54,6 +57,6 @@ test('on a phone the tiles go two per row and the cards stack', async ({ page })
     .evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(2);
   const cont = await page.getByRole('link', { name: /Pick up where you left off/ }).boundingBox();
-  const review = await page.getByRole('link', { name: /Review/ }).filter({ hasText: 'Start review' }).boundingBox();
+  const review = await page.getByRole('link', { name: /Review/ }).filter({ hasText: 'Choose topics' }).boundingBox();
   expect(review!.y).toBeGreaterThan(cont!.y + cont!.height - 1);
 });

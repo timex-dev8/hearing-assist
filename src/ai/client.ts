@@ -1,13 +1,14 @@
 import type { Answer, Notes, Session } from '../types';
 import { MISSED } from '../capture/use-capture';
+import type { Detail } from '../../shared/modes';
 
-async function request<T>(path: string, session: Session, question?: string): Promise<T> {
+async function request<T>(path: string, session: Session, extra: { question?: string; detail?: Detail } = {}): Promise<T> {
   if (!session.allowAI) throw new Error('Allow AI for this session first.');
   try {
     const response = await fetch('/api/' + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(150_000),
       body: JSON.stringify({ mode: session.mode, transcript: session.captions.filter(c => c.text !== MISSED).map(c => c.text).join('\n'),
-        question }),
+        ...extra }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(data.error || 'The AI service could not finish. Try again.'), { status: response.status, daily: data.daily === true, retryAfter: data.retryAfter });
@@ -27,10 +28,10 @@ const MAX_WAIT_S = 120;
  * request isn't billed, so it is waited out, up to twice, with `onWait` telling the screen how many seconds.
  * A used-up daily allowance is reported straight away, since waiting wouldn't help.
  */
-export async function makeNotes(s: Session, { onWait, sleep = (ms: number) => new Promise(r => setTimeout(r, ms)) }:
-  { onWait?: (seconds: number) => void; sleep?: (ms: number) => Promise<unknown> } = {}): Promise<Notes> {
+export async function makeNotes(s: Session, { detail = 'medium', onWait, sleep = (ms: number) => new Promise(r => setTimeout(r, ms)) }:
+  { detail?: Detail; onWait?: (seconds: number) => void; sleep?: (ms: number) => Promise<unknown> } = {}): Promise<Notes> {
   for (let waits = 0; ; waits++) {
-    try { return await request<Notes>('notes', s); }
+    try { return await request<Notes>('notes', s, { detail }); }
     catch (error) {
       const { status, daily, retryAfter } = error as Failure;
       if (status !== 429 || daily || waits >= MAX_WAITS) throw error;
@@ -40,4 +41,4 @@ export async function makeNotes(s: Session, { onWait, sleep = (ms: number) => ne
     }
   }
 }
-export const ask = (s: Session, question: string) => request<Answer>('ask', s, question);
+export const ask = (s: Session, question: string) => request<Answer>('ask', s, { question });

@@ -8,6 +8,7 @@ import { usePreferences } from '../settings/use-preferences';
 import { presetNames, type Preset } from '../settings/caption-style';
 import { modeClasses, modeIcons, modeInfo, modes, type Mode } from '../notes/modes';
 import type { Session } from '../types';
+import { DetailChoice } from '../notes/detail-choice';
 
 const quickStyles: Preset[] = ['default', 'large', 'contrast', 'classic'];
 const MARK_SPAN = 12_000;
@@ -113,6 +114,7 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
           <Switch checked={consent} onChange={on => { setConsent(on); if (on) preloadLive(); }} title="Everyone agrees to transcription"
             detail="Check with the speaker and the room first." />
           <Switch checked={allowAI} onChange={setAllowAI} title="Write notes with AI after saving" detail={modeInfo[mode].gets + ', from the transcript.'} />
+          {allowAI && <DetailChoice />}
         </div>
         {!!cap.error && <Banner>{cap.error}</Banner>}
         <div className="setup-bar">

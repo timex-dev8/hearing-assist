@@ -31,8 +31,9 @@ test('“this will be on the test” flags the moment: an Important tag live and
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/session\//);
   await expect.poll(() => noteRequests.length).toBeGreaterThan(0);
-  // Notes are one simple request: the mode and the transcript, nothing else.
-  expect(Object.keys(noteRequests[0]).sort()).toEqual(['mode', 'transcript']);
+  // Notes are one simple request: the mode, the transcript and the detail level (Medium unless changed), nothing else.
+  expect(Object.keys(noteRequests[0]).sort()).toEqual(['detail', 'mode', 'transcript']);
+  expect(noteRequests[0].detail).toBe('medium');
   expect(noteRequests[0].transcript).toContain('Osmosis moves water. This will be on the test.');
   await page.getByRole('tab', { name: /Transcript/ }).click();
   await expect(page.locator('.transcript').getByText('Important').first()).toBeVisible();

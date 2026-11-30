@@ -40,3 +40,12 @@ test('a limit that stays busy gives up after two waits, with the message', async
   await assert.rejects(makeNotes(session, { sleep: async () => {} }), /busy/);
   assert.equal(fetch.mock.calls.length, 3);
 });
+
+test('the chosen detail level is sent with the notes request', async () => {
+  const fetch = vi.fn().mockResolvedValue(reply(200, { summary: 'ok', sections: [] }));
+  vi.stubGlobal('fetch', fetch);
+  await makeNotes(session, { detail: 'high' });
+  assert.equal(JSON.parse(fetch.mock.calls[0][1].body).detail, 'high');
+  await makeNotes(session);
+  assert.equal(JSON.parse(fetch.mock.calls[1][1].body).detail, 'medium');
+});

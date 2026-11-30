@@ -9,7 +9,7 @@ import type { Session } from '../types';
 
 const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 
-export function Home({ sessions, due, dueFrom, cards }: { sessions: Session[]; due: number; dueFrom: number; cards: number }) {
+export function Home({ sessions, due, dueFrom, cards, topics = 0 }: { sessions: Session[]; due: number; dueFrom: number; cards: number; topics?: number }) {
   const [mode, setMode] = useState<Mode>(sessions[0]?.mode ?? 'Lecture');
   const latest = sessions[0];
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -48,6 +48,10 @@ export function Home({ sessions, due, dueFrom, cards }: { sessions: Session[]; d
         </span>
         <span className="home-card-sub">{due ? 'Key terms and questions from your notes.' : 'Come back tomorrow for the next ones.'}</span>
         <span className="home-card-go">{due ? 'Start review' : 'See all cards'}<Icon name="chevron" size={16} /></span>
+      </Link> : topics > 0 ? <Link href="/app/study" className="card home-card" data-navigates>
+        <h2 className="home-card-label">Review</h2>
+        <span className="home-review"><GlassIcon name="cards" size={48} /><span className="home-card-sub">Choose which sessions to turn into flashcards.</span></span>
+        <span className="home-card-go">Choose topics<Icon name="chevron" size={16} /></span>
       </Link> : <div className="card home-card">
         <h2 className="home-card-label">Review</h2>
         <span className="home-review"><GlassIcon name="cards" size={48} /><span className="home-card-sub">Key terms and questions from your notes turn into cards here.</span></span>

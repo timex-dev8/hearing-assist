@@ -42,3 +42,11 @@ export async function seed(page: Page, sessions: object[] = [lecture, meeting, t
   await page.reload();
   await expect(page.getByText((sessions[0] as any).title).first()).toBeVisible();
 }
+
+/** Study makes cards only from the sessions the student picks: pick them all and start. */
+export async function chooseTopics(page: Page) {
+  await page.goto('/app/study');
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await page.getByRole('button', { name: /^Study \d+ cards?$/ }).click();
+  await expect(page.locator('.flashcard')).toBeVisible();
+}

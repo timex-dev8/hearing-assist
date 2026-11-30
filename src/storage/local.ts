@@ -31,6 +31,8 @@ export function localStore(): Store {
     savePreferences: prefs => set('prefs', prefs, preferences),
     loadProgress: async () => (await get('progress', study)) ?? {},
     saveProgress: progress => set('progress', progress, study),
+    loadDecks: async () => (await get<string[]>('decks', study)) ?? [],
+    saveDecks: ids => set('decks', ids, study),
     keep() { void navigator.storage?.persist?.().catch(() => false); },
   };
 }

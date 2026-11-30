@@ -625,3 +625,11 @@
 
 /* Icons8 Liquid Glass Color: navigation and feature icons. Never stretched, never recoloured. */
 .glass-icon { display: block; flex: none; object-fit: contain; user-select: none; }
+
+/* Study: choosing the sessions to make cards from */
+.topics { border: 0; margin: 0; padding: 0; min-width: 0; }
+.topic-row { cursor: pointer; }
+.topic-row input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--ink); }
+.topic-row .row-title { overflow-wrap: anywhere; }
+.topics-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem; }
+.study-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }

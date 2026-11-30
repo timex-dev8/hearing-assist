@@ -1,14 +1,43 @@
 import { expect, test } from '@playwright/test';
 import { ready, stubApi } from './helpers';
-import { seed } from './fixtures';
+import { chooseTopics, lecture, seed } from './fixtures';
 
 test.beforeEach(async ({ page }) => { await stubApi(page); });
 
 async function openStudy(page: import('@playwright/test').Page) {
   await seed(page);
-  await page.goto('/app/study');
+  await chooseTopics(page);
   await ready(page);
 }
+
+test('nothing becomes a card until it is chosen: Study starts with the sessions to pick, and Topics changes them', async ({ page }) => {
+  await seed(page);
+  await expect(page.locator('.side-nav .nav-badge')).toHaveCount(0);
+  await page.goto('/app/study');
+  await ready(page);
+  await expect(page.locator('.flashcard')).toHaveCount(0);
+  const start = page.getByRole('button', { name: 'Choose a session' });
+  await expect(start).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Cell Biology/ }).check();
+  await page.getByRole('button', { name: /^Study \d+ cards?$/ }).click();
+  await expect(page.locator('.flashcard')).toBeVisible();
+  // The choice is kept.
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('.flashcard')).toBeVisible();
+  await page.getByRole('button', { name: 'Topics' }).click();
+  await expect(page.getByRole('checkbox', { name: /Cell Biology/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.flashcard')).toBeVisible();
+});
+
+test('a card with no quote shows no empty quote box', async ({ page }) => {
+  await seed(page, [{ ...lecture, notes: { ...lecture.notes, sections: lecture.notes.sections.map((s: any) => ({ ...s, items: s.items.map((i: any) => ({ ...i, quote: '' })) })) } }]);
+  await chooseTopics(page);
+  await page.getByRole('button', { name: /^Show/ }).click();
+  await expect(page.locator('.card-answer')).toBeVisible();
+  await expect(page.locator('.flashcard blockquote')).toHaveCount(0);
+});
 
 test('Show answer reveals the answer, the quote and a link back to the session', async ({ page }) => {
   await openStudy(page);

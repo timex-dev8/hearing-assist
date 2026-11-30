@@ -10,7 +10,7 @@ import { Study } from './study';
 import { CaptionSettings, Settings } from './settings';
 import { store } from '../storage';
 import { useNotes } from '../ai/use-notes';
-import { cardsFrom, dueCards, review, type Progress } from '../study/cards';
+import { cardsFrom, dueCards, review, topicsFrom, type Progress } from '../study/cards';
 import { asMode } from '../notes/modes';
 import type { Session } from '../types';
 
@@ -19,6 +19,7 @@ export default function AppRoot() {
   const search = useSearch();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [progress, setProgress] = useState<Progress>({});
+  const [decks, setDecks] = useState<string[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [auto, setAuto] = useState('');
   const replace = (s: Session) => setSessions(prev => [s, ...prev.filter(x => x.id !== s.id)].sort((a, b) => b.startedAt - a.startedAt));
@@ -27,7 +28,8 @@ export default function AppRoot() {
   async function load() {
     setStatus('loading');
     try {
-      const [list, saved] = await Promise.all([store.list(), store.loadProgress()]);
+      const [list, saved, chosen] = await Promise.all([store.list(), store.loadProgress(), store.loadDecks().catch(() => [])]);
+      setDecks(chosen);
       setSessions(list.map(s => ({ ...s, mode: asMode(s.mode) })));
       setProgress(saved);
       setStatus('ready');
@@ -37,7 +39,13 @@ export default function AppRoot() {
   const [location] = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location]);
 
-  const cards = useMemo(() => cardsFrom(sessions), [sessions]);
+  // Cards are made only from the sessions chosen in Study, never in the background.
+  const cards = useMemo(() => cardsFrom(sessions, decks), [sessions, decks]);
+  const topics = useMemo(() => topicsFrom(sessions), [sessions]);
+  function chooseDecks(ids: string[]) {
+    setDecks(ids);
+    void store.saveDecks(ids).catch(() => {});
+  }
   const dueList = dueCards(cards, progress);
   const due = dueList.length;
   const dueFrom = new Set(dueList.map(c => c.sessionId)).size;
@@ -74,7 +82,7 @@ export default function AppRoot() {
 
   return <Shell due={due}>
     <Switch>
-      <Route path="/app"><Home sessions={sessions} due={due} dueFrom={dueFrom} cards={cards.length} /></Route>
+      <Route path="/app"><Home sessions={sessions} due={due} dueFrom={dueFrom} cards={cards.length} topics={topics.length} /></Route>
       <Route path="/app/notes"><Library sessions={sessions} jobs={jobs} /></Route>
       <Route path="/app/new"><Capture initialMode={asMode(new URLSearchParams(search).get('mode') ?? 'Lecture')}
         onExit={() => navigate('/app', { replace: true })}
@@ -93,7 +101,7 @@ export default function AppRoot() {
         return <SessionScreen key={session.id} session={session} auto={auto === session.id} job={jobs[session.id]}
           generate={generate} onUpdate={persist} onDelete={() => remove(session.id)} />;
       }}</Route>
-      <Route path="/app/study"><Study cards={cards} progress={progress} onGrade={grade} /></Route>
+      <Route path="/app/study"><Study cards={cards} topics={topics} chosen={decks} onChoose={chooseDecks} progress={progress} onGrade={grade} /></Route>
       <Route path="/app/settings"><Settings /></Route>
       <Route path="/app/settings/captions"><CaptionSettings /></Route>
       <Route><Redirect to="/app" replace /></Route>

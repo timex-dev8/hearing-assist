@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { Page } from './shell';
 import { Banner, Choice, GlassIcon, Icon, Switch, type GlassName } from '../components/ui';
 import { usePreferences } from '../settings/use-preferences';
+import { DetailChoice } from '../notes/detail-choice';
 import {
   appearanceNames, colorNames, fontNames, presetNames, resolveCaption, sizeNames, sizeSteps,
   type Appearance, type Colors, type Font, type Preferences, type Preset, type Spacing,
@@ -35,6 +36,9 @@ export function Settings() {
         <Icon name="chevron" size={16} />
       </Link>
       <Switch checked={prefs.timestamps} onChange={timestamps => update({ timestamps })} title="Show times in live captions" />
+    </Section>
+    <Section title="AI notes" hint="Higher detail keeps more of the transcript in your notes.">
+      <DetailChoice />
     </Section>
     <Section title="Accessibility">
       <Switch checked={prefs.announce} onChange={announce => update({ announce })} title="Read new captions to VoiceOver"

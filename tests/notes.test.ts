@@ -66,3 +66,22 @@ test('bad input is refused before any call; an empty reply is a readable error',
   await assert.rejects(writeNotes({ mode: 'Party', transcript }, never), /Lecture/);
   await assert.rejects(writeNotes({ mode: 'Lecture', transcript }, async () => '  '), /couldn’t write notes/i);
 });
+
+test('detail sets how much of the transcript the notes keep: low is the gist, high keeps every point with its explanation', () => {
+  const low = notesPrompt('Lecture', 'low'), medium = notesPrompt('Lecture', 'medium'), high = notesPrompt('Lecture', 'high');
+  assert.equal(notesPrompt('Lecture'), medium); // medium is the default
+  assert.match(low, /only the most important/i);
+  assert.match(high, /every/i);
+  assert.match(high, /explain/i);
+  assert.doesNotMatch(medium, /only the most important|every point/i);
+  for (const prompt of [low, medium, high]) assert.ok(prompt.length < 1200, 'prompt is ' + prompt.length + ' characters');
+});
+
+test('the request’s detail reaches the prompt; no detail means medium, and an unknown one is refused before any call', async () => {
+  const prompts: string[] = [];
+  const write = async (prompt: string) => { prompts.push(prompt); return '## Summary\nOsmosis.'; };
+  await writeNotes({ mode: 'Lecture', transcript, detail: 'high' }, write);
+  await writeNotes({ mode: 'Lecture', transcript }, write);
+  assert.deepEqual(prompts, [notesPrompt('Lecture', 'high'), notesPrompt('Lecture', 'medium')]);
+  await assert.rejects(writeNotes({ mode: 'Lecture', transcript, detail: 'max' }, async () => assert.fail('no call')), /Low, Medium or High/);
+});

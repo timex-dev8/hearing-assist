@@ -1,4 +1,5 @@
 // Caption appearance, modeled on iOS Settings → Accessibility → Subtitles & Captioning.
+import type { Detail } from '../../shared/modes';
 export type Font = 'system' | 'rounded' | 'hyperlegible';
 export type Spacing = 'normal' | 'roomy';
 export type Colors = 'auto' | 'white-on-black' | 'black-on-white' | 'yellow-on-black';
@@ -12,6 +13,7 @@ export type Preferences = {
   flash: boolean;      // flash the screen when the microphone stops
   timestamps: boolean; // show times beside live captions
   appearance: Appearance; // the whole site: light by default
+  noteDetail: Detail;     // how much of the transcript AI notes keep
 };
 
 /** Caption sizes in rem, so they scale with the phone's own text size. */
@@ -35,7 +37,7 @@ export const colorNames: Record<Colors, string> = {
 
 export const defaults: Preferences = {
   preset: 'default', font: 'system', size: 1, spacing: 'normal', colors: 'auto',
-  announce: true, flash: false, timestamps: false, appearance: 'light',
+  announce: true, flash: false, timestamps: false, appearance: 'light', noteDetail: 'medium',
 };
 
 const clampStep = (index: number) => Math.min(sizeSteps.length - 1, Math.max(0, Math.round(Number(index) || 0)));

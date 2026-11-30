@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { cardsFrom, dueCards, review } from '../src/study/cards';
+import { cardsFrom, dueCards, review, topicsFrom } from '../src/study/cards';
 import type { Session } from '../src/types';
 
 const DAY = 86_400_000;
@@ -38,4 +38,11 @@ test('new cards are due now; "got it" spaces them out; "again" brings them back'
   progress = review(progress, cards[0].id, false, now + 5 * DAY);
   assert.equal(progress[cards[0].id].box, 0);
   assert.equal(progress[cards[0].id].due, now + 5 * DAY);
+});
+
+test('topics are the sessions that can make cards, with how many; nothing becomes a card until it is chosen', () => {
+  assert.deepEqual(topicsFrom(sessions), [{ id: 'a', title: 'Cell Biology', mode: 'Lecture', count: 2 }]);
+  assert.deepEqual(cardsFrom(sessions, []), []);
+  assert.deepEqual(cardsFrom(sessions, ['a']).map(c => c.front), ['Osmosis', 'Why do cells swell?']);
+  assert.deepEqual(cardsFrom(sessions, ['b', 'gone']), []);
 });

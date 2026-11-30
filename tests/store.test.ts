@@ -57,3 +57,9 @@ test('study progress is kept', async () => {
   await store.saveProgress({ x: { box: 1, due: 9 } });
   assert.deepEqual(await store.loadProgress(), { x: { box: 1, due: 9 } });
 });
+
+test('the topics chosen for Study are kept, and none are chosen at first', async () => {
+  assert.deepEqual(await store.loadDecks(), []);
+  await store.saveDecks(['a', 'b']);
+  assert.deepEqual(await store.loadDecks(), ['a', 'b']);
+});

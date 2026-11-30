@@ -43,3 +43,14 @@ export const templates: Record<Mode, SectionSpec[]> = {
 };
 
 export const isMode = (value: unknown): value is Mode => modes.includes(value as Mode);
+
+/** How much of the transcript the notes keep: the gist, the default, or every point with its explanation. */
+export const details = ['low', 'medium', 'high'] as const;
+export type Detail = typeof details[number];
+export const isDetail = (value: unknown): value is Detail => details.includes(value as Detail);
+export const detailNames: Record<Detail, string> = { low: 'Low', medium: 'Medium', high: 'High' };
+export const detailHints: Record<Detail, string> = {
+  low: 'Just the main points. Short and quick to read.',
+  medium: 'The main points with short explanations.',
+  high: 'Every point, term and example, explained, so less of the class is lost.',
+};
