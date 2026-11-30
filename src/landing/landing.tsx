@@ -82,7 +82,7 @@ function CaptionDemo() {
 }
 
 const whoFor: [string, string, string][] = [
-  ['visible', 'Deaf', 'Read every word as it’s said. You don’t need to hear anything.'],
+  ['deaf', 'Deaf', 'Read every word as it’s said. You don’t need to hear anything.'],
   ['hearing', 'Hard of hearing', 'Big, clear captions for when the sound isn’t enough.'],
   ['brain', 'ADHD', 'Drifted off? Mark it, catch up, and the notes keep track.'],
 ];

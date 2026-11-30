@@ -137,6 +137,7 @@ Only `transform` and `opacity` animate, plus `background-size` for the mark. No 
 | Landing menu | Occasional | State | `@starting-style`, 180ms in; closes instantly |
 | Sheets | Occasional | Spatial | translateY(100%) → 0 over 300ms on `--ease-drawer`; exits the same way over 200ms; the scrim fades |
 | New caption | Every few seconds | Avoids a jarring jump | Opacity plus a 4px rise over 240ms; the line before greys over 400ms; no stagger |
+| Newest caption words | Every few seconds | State (what's being said now) | Each new word fades from the dim line colour to full over 360ms, like lyrics; no stagger. The landing demo fills its last line at 140ms per word |
 | Mark | Several a session | Feedback | Press 0.95; the bar grows 0 → 100% over 240ms; the toast is a 200ms transition |
 | Next study card | Tens a session | Spatial (forward) | translateX(16px) plus opacity over 200ms |
 | Tabs, nav, routes | Many a day | None | **No animation** |

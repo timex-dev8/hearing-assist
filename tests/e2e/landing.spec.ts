@@ -17,6 +17,10 @@ test('the hero says who it is for and what it does', async ({ page }) => {
   await page.goto('/'); await ready(page);
   const who = page.getByRole('list', { name: 'Made for people who are' });
   await expect(who.getByRole('listitem')).toHaveText(['Deaf', 'Hard of hearing', 'ADHD']);
+  // Deaf is the slashed ear, not an eye, in the hero chip and the "Made for" card.
+  await expect(who.getByRole('listitem').first().locator('img[src$="/deaf.png"]')).toHaveCount(1);
+  await expect(page.locator('#who img[src$="/deaf.png"]')).toHaveCount(1);
+  await expect(page.locator('img[src$="/visible.png"]')).toHaveCount(0);
   const does = page.getByRole('list', { name: 'What it does' });
   for (const name of ['Record', 'Mark', 'Notes']) await expect(does.getByText(name, { exact: true })).toBeVisible();
   await expect(page.getByText('Live captions in the room, then notes linked to the moment each point was said.')).toBeVisible();
@@ -36,6 +40,22 @@ test('with Reduce Motion the demo shows its last frame, with no controls, and ev
   const opacities = await page.locator('section[data-reveal]').evaluateAll(els => els.map(el => getComputedStyle(el).opacity));
   expect(opacities.length).toBeGreaterThanOrEqual(5);
   expect(opacities.every(o => o === '1')).toBe(true);
+  // The last caption line is shown whole, every word at full ink.
+  const words = page.locator('.l-caps p.now .w');
+  await expect(words).toHaveCount(7);
+  expect(new Set(await words.evaluateAll(els => els.map(el => getComputedStyle(el).color)))).toEqual(new Set(['rgb(20, 21, 24)']));
+});
+
+test('like lyrics: the demo’s last line fills word by word, and Replay restarts the fill', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/'); await ready(page);
+  const words = page.locator('.l-caps p.now .w');
+  await expect(words).toHaveText(['So', 'in', 'pure', 'water,', 'the', 'cell', 'swells.']);
+  const timing = await words.evaluateAll(els => els.map(el => el.getAnimations().map(a => ({ name: (a as CSSAnimation).animationName, delay: a.effect!.getTiming().delay as number }))[0]));
+  expect(timing.every(t => t?.name === 'wordA')).toBe(true);
+  const delays = timing.map(t => t.delay);
+  expect(delays).toEqual([...delays].sort((a, b) => a - b));
+  expect(delays[0]).toBeGreaterThan(4300); // after the line itself appears
 });
 
 test.describe('with motion', () => {

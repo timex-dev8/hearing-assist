@@ -69,7 +69,7 @@ function useRoving<T>(values: readonly T[], onChange: (v: T) => void) {
 
 /** Icons8 "Liquid Glass Color" icons (public/icons/glass), for navigation and feature moments only. */
 export type GlassName = 'home' | 'note' | 'cards' | 'gear' | 'microphone' | 'graduation-cap' | 'easel' | 'conference-call' | 'chat'
-  | 'pin' | 'visible' | 'hearing' | 'brain' | 'tv' | 'speaker' | 'flash-on' | 'keyboard' | 'zoom-in' | 'contrast' | 'checkmark' | 'lock';
+  | 'pin' | 'deaf' | 'hearing' | 'brain' | 'tv' | 'speaker' | 'flash-on' | 'keyboard' | 'zoom-in' | 'contrast' | 'checkmark' | 'lock';
 /** Decorative: the label next to it carries the meaning. */
 export function GlassIcon({ name, size = 24 }: { name: GlassName; size?: number }) {
   return <img className="glass-icon" src={'/icons/glass/' + name + '.png'} alt="" width={size} height={size} decoding="async" draggable={false} />;

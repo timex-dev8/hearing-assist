@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState, type CSSProperties } from 'react';
 
 /**
  * The hero demo: captions settle in line by line, one line gets the yellow mark, then a note rises
@@ -6,6 +6,9 @@ import { useState } from 'react';
  * keyframe names (run a / run b) so the browser starts the sequence again from zero.
  * Under Reduce Motion the CSS drops the animations, so the last frame shows and the control is hidden.
  */
+/** The newest line fills word by word, like lyrics. */
+const lastLine = 'So in pure water, the cell swells.'.split(' ');
+
 export function HeroDemo() {
   const [run, setRun] = useState<'a' | 'b'>('a');
   const [paused, setPaused] = useState(false);
@@ -38,7 +41,7 @@ export function HeroDemo() {
           <p className="an an1">Osmosis is water moving across a membrane,</p>
           <p className="an an2">toward the side with more solute.</p>
           <p className="an an3"><span className="l-mkx">That one will be on the exam, so mark it.</span></p>
-          <p className="an an4 now">So in pure water, the cell swells.</p>
+          <p className="an an4 now">{lastLine.map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="w" style={{ '--i': i } as CSSProperties}>{w}</span></Fragment>)}</p>
         </div>
       </div>
       <div className="l-note" aria-hidden="true" onAnimationEnd={e => { if (e.target === e.currentTarget) setDone(true); }}>

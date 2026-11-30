@@ -219,7 +219,10 @@ export function useCapture() {
       onLevel: value => { level.current = value; },
       onInterrupted: () => {
         if (status.current !== 'listening') return;
-        setError('The microphone was interrupted, for example by a call or another app.');
+        // iOS cuts the microphone when the page is hidden; say so rather than blame a call.
+        setError(document.visibilityState === 'hidden'
+          ? 'Captions stopped because Clarity left the screen. Tap the record button to resume.'
+          : 'The microphone was interrupted, for example by a call or another app.');
         void stop();
       },
     }, recorded.current);
@@ -248,18 +251,26 @@ export function useCapture() {
   useEffect(() => {
     mounted.current = true;
     abort.current = new AbortController();
-    // iOS stops the microphone when the page is hidden; make that visible instead of silent.
-    const onHide = (e: Event) => {
-      if (document.visibilityState !== 'hidden' && e.type !== 'pagehide') return;
+    // Desktop browsers keep the microphone running in a background tab, so a hidden page keeps
+    // recording; iOS cuts the mic itself, which the recorder reports through onInterrupted.
+    const onPageHide = () => {
       if (status.current === 'listening') setError('Captions stopped because Clarity left the screen. Tap the record button to resume.');
       void stop();
     };
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onHide);
+    // The browser drops the screen wake lock while the page is hidden; take it again on return.
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible' || status.current !== 'listening') return;
+      const lock = await navigator.wakeLock?.request('screen').catch(() => undefined);
+      if (status.current !== 'listening') { void lock?.release().catch(() => {}); return; }
+      void wakeLock.current?.release().catch(() => {});
+      wakeLock.current = lock;
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       mounted.current = false;
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pagehide', onPageHide);
       recorder.current?.stop();
       void live.current?.stop(0);
       abort.current.abort();

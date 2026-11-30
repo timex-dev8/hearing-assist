@@ -233,6 +233,14 @@
 .live:not(.fixed-colors) .caption.recent, .live:not(.fixed-colors) .caption.settled { color: var(--gt3); }
 .live.fixed-colors .caption.recent { opacity: 0.82; }
 .live.fixed-colors .caption.settled { opacity: 0.62; }
+/* Like lyrics: words on the newest line fade up from the dim colour of older lines as they arrive. */
+.live .caption.newest .w { animation: word-in 360ms var(--ease) both; }
+.live.fixed-colors .caption.newest .w { animation-name: word-in-fixed; }
+@keyframes word-in { from { color: var(--gt3); } }
+@keyframes word-in-fixed { from { opacity: 0.45; } }
+@media (prefers-contrast: more) { .live:not(.fixed-colors) .caption.newest .w { animation-name: word-in-strong; } }
+@keyframes word-in-strong { from { color: var(--gt2); } }
+@media (prefers-reduced-motion: reduce) { .live .caption.newest .w { animation: none; } }
 @media (prefers-contrast: more) { .live:not(.fixed-colors) .caption.recent, .live:not(.fixed-colors) .caption.settled { color: var(--gt2); } .live.fixed-colors .caption.recent, .live.fixed-colors .caption.settled { opacity: 1; } }
 .cap-mark { display: inline-flex; vertical-align: -0.1em; margin-right: 0.35em; color: inherit; }
 .cap-time { display: inline-block; margin-right: 0.6em; color: var(--ink-3); font-size: 0.6em; font-weight: 600; vertical-align: 0.15em; }

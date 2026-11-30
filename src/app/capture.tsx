@@ -177,7 +177,7 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
         : <p key={i} className={'caption' + (i === captions.length - 1 ? ' newest settle' : i < captions.length - 2 ? ' settled' : ' recent') + (marked(line.at) ? ' marked' : '') + (flagged(line.at, flags) ? ' flagged' : '')}>
           {i < cap.transcript.final.length && flags.includes(line.at) && <span className="cue-chip">Important</span>}
           {marked(line.at) && <span className="cap-mark"><Icon name="mark" size={18} fill /><span className="visually-hidden">Marked: </span></span>}
-          {prefs.timestamps && <span className="cap-time tabular">{formatTime(line.at)}</span>}{line.text}</p>)}
+          {prefs.timestamps && <span className="cap-time tabular">{formatTime(line.at)}</span>}{i === captions.length - 1 ? <Words text={line.text} /> : line.text}</p>)}
       {cap.pending > 0 && <p className="caption typing" aria-hidden="true"><i /><i /><i /></p>}
     </div>
     {!follow && <button type="button" className="jump" onClick={() => setFollow(true)}><Icon name="down" size={18} bold />Jump to live</button>}
@@ -206,4 +206,12 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
         { label: 'Discard captions', destructive: true, onSelect: () => { setLeaving(false); onExit(); } },
       ]} />
   </div>;
+}
+
+/**
+ * The newest line, word by word, like lyrics: each word fades from grey to full brightness when it arrives.
+ * A word keeps its key while it stays the same, so only new or revised words animate.
+ */
+function Words({ text }: { text: string }) {
+  return <>{text.split(/(\s+)/).map((part, i) => /^\s*$/.test(part) ? part : <span key={i + ':' + part} className="w">{part}</span>)}</>;
 }

@@ -136,24 +136,80 @@ test('a denied microphone explains how to allow it and stays on the setup screen
   await context.close();
 });
 
-test('captions stopping on their own are never silent: a message, and one flash if turned on', async ({ page }) => {
-  await stubApi(page);
-  await page.goto('/app/settings');
-  await ready(page);
-  await page.getByRole('switch', { name: /Flash when the microphone stops/ }).check();
-  await page.waitForTimeout(200);
+/** Keeps every microphone stream the page opens on window.__micStreams, so a test can end its track like a real mic loss. */
+async function keepMicStreams(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __micStreams: MediaStream[] };
+    w.__micStreams = [];
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      const stream = await original(constraints);
+      w.__micStreams.push(stream);
+      return stream;
+    };
+  });
+}
+
+async function startSession(page: import('@playwright/test').Page) {
   await page.goto('/app/new');
   await ready(page);
   await page.getByRole('switch', { name: /Everyone agrees/ }).check();
   await page.getByRole('button', { name: 'Start live captions' }).click();
   await expect(page.getByRole('log', { name: 'Live captions' }).getByText('The lab meets Thursday.')).toBeVisible({ timeout: 20_000 });
+}
+
+function endMicTrack(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const streams = (window as unknown as { __micStreams: MediaStream[] }).__micStreams;
+    streams[streams.length - 1].getAudioTracks()[0].dispatchEvent(new Event('ended'));
+  });
+}
+
+test('captions stopping on their own are never silent: a message, and one flash if turned on', async ({ page }) => {
+  await stubApi(page);
+  await keepMicStreams(page);
+  await page.goto('/app/settings');
+  await ready(page);
+  await page.getByRole('switch', { name: /Flash when the microphone stops/ }).check();
+  await page.waitForTimeout(200);
+  await startSession(page);
+  await endMicTrack(page);
+  await expect(page.getByRole('alert')).toContainText('The microphone was interrupted');
+  await expect(page.locator('.live.flash')).toHaveCount(1);
+  await expect(page.locator('.live.flash')).not.toBeAttached({ timeout: 3000 });
+  await expect(page.getByRole('button', { name: 'Resume captions' })).toBeVisible();
+});
+
+test('switching to another tab keeps captions running', async ({ page }) => {
+  await stubApi(page);
+  await startSession(page);
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect(page.getByRole('alert')).toContainText('Captions stopped');
-  await expect(page.locator('.live.flash')).toBeAttached();
-  await expect(page.locator('.live.flash')).not.toBeAttached({ timeout: 3000 });
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Stop microphone' })).toBeVisible();
+  await page.evaluate(() => {
+    delete (document as unknown as Record<string, unknown>).visibilityState; // back to the real getter
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+});
+
+test('a microphone lost while Clarity is hidden says it left the screen', async ({ page }) => {
+  await stubApi(page);
+  await keepMicStreams(page);
+  await startSession(page);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await endMicTrack(page);
+  await expect(page.getByRole('alert')).toHaveText('Captions stopped because Clarity left the screen. Tap the record button to resume.');
+  await page.evaluate(() => {
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
   await expect(page.getByRole('button', { name: 'Resume captions' })).toBeVisible();
 });
 

@@ -56,3 +56,18 @@ test('the brand is Clarity everywhere a person sees it: tab title, install name,
   await expect(logo).toBeVisible();
   expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });
+
+test('the tab and home-screen icons are the Clarity logo, at URLs no browser has cached the old icon under', async ({ page, request }) => {
+  await page.goto('/'); await ready(page);
+  const icon = await page.locator('link[rel="icon"]').getAttribute('href');
+  const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+  expect(icon).toBe('/clarity-icon.png');
+  expect(touch).toBe('/clarity-touch-icon.png');
+  const manifest = await (await request.get('/manifest.webmanifest')).json();
+  expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual(['/clarity-icon-192.png', '/clarity-icon-512.png']);
+  for (const src of [icon!, touch!, ...manifest.icons.map((i: { src: string }) => i.src)]) {
+    const res = await request.get(src);
+    expect(res.status(), src).toBe(200);
+    expect(res.headers()['content-type'], src).toContain('image/png');
+  }
+});

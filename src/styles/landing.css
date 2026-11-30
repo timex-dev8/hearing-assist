@@ -159,22 +159,26 @@
   .l-demo-light { top: -80px; right: -80px; width: 260px; height: 260px; }
 }
 
-.run-a { --cin: capA; --mk: markA; --nt: noteA; }
-.run-b { --cin: capB; --mk: markB; --nt: noteB; }
+.run-a { --cin: capA; --mk: markA; --nt: noteA; --wd: wordA; }
+.run-b { --cin: capB; --mk: markB; --nt: noteB; --wd: wordB; }
+/* The newest line fills word by word, like lyrics, once it has appeared. */
+.l-demo-run .an4 .w { animation: var(--wd) 300ms var(--ease) both; animation-delay: calc(4500ms + var(--i) * 140ms); }
 .l-demo-run .an { animation: var(--cin) 400ms var(--ease) both; }
 .l-demo-run .an1 { animation-delay: 300ms; } .l-demo-run .an2 { animation-delay: 1300ms; }
 .l-demo-run .an3 { animation-delay: 2400ms; } .l-demo-run .an4 { animation-delay: 4300ms; }
 .l-demo-run .l-mkx { animation: var(--mk) 400ms var(--ease) 3500ms both; }
 .l-demo-run .l-note { animation: var(--nt) 400ms var(--ease) 5300ms both; }
-.l-demo-run.paused .an, .l-demo-run.paused .l-mkx, .l-demo-run.paused .l-note { animation-play-state: paused; }
+.l-demo-run.paused .an, .l-demo-run.paused .w, .l-demo-run.paused .l-mkx, .l-demo-run.paused .l-note { animation-play-state: paused; }
 @keyframes capA { from { opacity: 0; transform: translateY(8px); } }
 @keyframes capB { from { opacity: 0; transform: translateY(8px); } }
 @keyframes markA { from { background-size: 0% 100%; } }
 @keyframes markB { from { background-size: 0% 100%; } }
 @keyframes noteA { from { opacity: 0; transform: translateY(16px); } }
 @keyframes noteB { from { opacity: 0; transform: translateY(16px); } }
+@keyframes wordA { from { color: var(--t3); } }
+@keyframes wordB { from { color: var(--t3); } }
 @media (prefers-reduced-motion: reduce) {
-  .l-demo-run .an, .l-demo-run .l-mkx, .l-demo-run .l-note { animation: none !important; }
+  .l-demo-run .an, .l-demo-run .w, .l-demo-run .l-mkx, .l-demo-run .l-note { animation: none !important; }
   .l-demo-ctl { display: none !important; }
 }
 
