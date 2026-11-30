@@ -1,11 +1,11 @@
 import { GoogleGenAI, Modality, type LiveConnectConfig } from '@google/genai';
-import type { Generate } from './assistant.js';
+import { ModelError, SetupError, type Generate } from './assistant.js';
 import { withQuotaRetry } from './quota.js';
 
 let client: GoogleGenAI | undefined;
 function gemini() {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error('GEMINI_API_KEY is not set.');
+  if (!apiKey) throw new SetupError('GEMINI_API_KEY is not set.');
   return client ??= new GoogleGenAI({ apiKey });
 }
 const notesModel = () => process.env.GEMINI_NOTES_MODEL || 'gemini-3.8-flash';
@@ -16,10 +16,17 @@ export const generate: Generate = async (system, data, schema) => {
   const reply = await withQuotaRetry(() => gemini().models.generateContent({
     model: notesModel(),
     contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
-    config: { systemInstruction: system, temperature: 0, responseMimeType: 'application/json', responseJsonSchema: schema },
+    // No temperature: Gemini 3 deprecates it and warns it will be rejected. Thinking stays at the model's default.
+    config: { systemInstruction: system, responseMimeType: 'application/json', responseJsonSchema: schema },
   }), { maxWaitS: 20 });
-  return JSON.parse(reply.text ?? '');
+  return readJson(reply.text);
 };
+
+/** The model's JSON reply. An empty (say, blocked) or garbled reply is a model error with a message the student can read. */
+function readJson(text: string | undefined) {
+  if (!text?.trim()) throw new ModelError('The AI sent back an empty reply. Try again.');
+  try { return JSON.parse(text); } catch { throw new ModelError('The AI sent back something unreadable. Try again.'); }
+}
 
 const transcribeRules = 'You transcribe a short clip of live classroom or meeting audio into US English text for a deaf or hard-of-hearing reader. '
   + 'Write exactly what is said, with normal punctuation and capitalization. Do not summarize, translate, label speakers or add commentary. '
@@ -34,10 +41,11 @@ export async function transcribe(wavBase64: string, context: string) {
       { text: context ? 'Earlier transcript (do not repeat it): ' + context : 'This is the start of the recording.' },
       { inlineData: { mimeType: 'audio/wav', data: wavBase64 } },
     ] }],
-    config: { systemInstruction: transcribeRules, temperature: 0, responseMimeType: 'application/json',
+    config: { systemInstruction: transcribeRules, responseMimeType: 'application/json',
       responseJsonSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } },
-  }), { maxWaitS: 10 });
-  const text = JSON.parse(reply.text ?? '{}').text;
+  }), { maxWaitS: 10, retryOverloaded: true });
+  if (!reply.text?.trim()) return '';
+  const text = readJson(reply.text).text;
   return typeof text === 'string' ? text.trim() : '';
 }
 
@@ -55,7 +63,7 @@ export const liveConfig: LiveConnectConfig = {
  */
 export async function liveToken() {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error('GEMINI_API_KEY is not set.');
+  if (!apiKey) throw new SetupError('GEMINI_API_KEY is not set.');
   const model = liveModel();
   const now = Date.now();
   const token = await new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1alpha' } }).authTokens.create({

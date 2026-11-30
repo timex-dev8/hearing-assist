@@ -1,10 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ActionSheet, Banner, Button, Choice, formatTime, GlassIcon, Icon, RecordButton, spokenTime, Switch, Tabs, tabPanelProps, Waveform } from '../components/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActionSheet, Banner, Button, Choice, formatTime, GlassIcon, Icon, RecordButton, spokenTime, Switch, Waveform } from '../components/ui';
 import { Page, useImmersive } from './shell';
 import { MISSED, useCapture } from '../capture/use-capture';
 import { preloadLive } from '../capture/live';
 import { cueFlags, flagged } from '../capture/cues';
-import { askLiveNotes, LiveNotes, type LivePoint } from '../ai/live-notes';
 import { usePreferences } from '../settings/use-preferences';
 import { presetNames, type Preset } from '../settings/caption-style';
 import { modeClasses, modeIcons, modeInfo, modes, type Mode } from '../notes/modes';
@@ -37,24 +36,8 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
   const live = cap.phase === 'listening';
   const captions = cap.captions;
   const spoken = captions.filter(c => c.text !== MISSED);
-  // Running notes while people speak (only when AI notes are allowed), beside the captions.
-  const [view, setView] = useState<'Captions' | 'Notes'>('Captions');
-  const [points, setPoints] = useState<LivePoint[]>([]);
-  const [seenPoints, setSeenPoints] = useState(0);
-  const base = useId().replace(/:/g, '');
-  const liveNotes = useRef<LiveNotes | null>(null);
-  const modeNow = useRef(mode);
-  modeNow.current = mode;
-  useEffect(() => {
-    if (!allowAI || !capturing) return;
-    liveNotes.current ??= new LiveNotes(req => askLiveNotes(modeNow.current, req), setPoints);
-    const spokenFinal = cap.transcript.final.filter(c => c.text !== MISSED);
-    if (cap.phase === 'paused') liveNotes.current.flush(spokenFinal); else liveNotes.current.update(spokenFinal);
-  }, [cap.transcript.final, cap.phase, allowAI, capturing]);
-  useEffect(() => { if (view === 'Notes') setSeenPoints(points.length); }, [view, points.length]);
-  // "This will be on the test": found in each finished line as it arrives, plus what live notes call important.
-  const flags = useMemo(() => [...cueFlags(cap.transcript.final), ...points.filter(p => p.important && p.at != null).map(p => p.at!)],
-    [cap.transcript.final, points]);
+  // "This will be on the test": found in each finished line as it arrives. Notes are written once, after Save.
+  const flags = useMemo(() => cueFlags(cap.transcript.final), [cap.transcript.final]);
   const flagCount = useRef(0);
   useEffect(() => {
     if (flags.length > flagCount.current) setSaid('Flagged as important: the speaker said this matters.');
@@ -156,20 +139,10 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
       </span>
       <h1 className="live-title"><span>{title.trim() || 'Untitled session'}</span><span className="live-mode">{mode}</span></h1>
       <Button kind="secondary" size="sm" onClick={leave}>Done</Button>
-      {allowAI && <div className="live-views"><Tabs label="Live view" base={base} values={['Captions', 'Notes'] as const} selected={view} onChange={setView}
-        counts={{ Notes: points.length - seenPoints }} names={{ Notes: points.length > seenPoints ? 'Notes, new' : 'Notes' }} /></div>}
     </header>
     {prefs.announce && <p className="visually-hidden" aria-live="polite">{cap.transcript.final.filter(c => c.text !== MISSED).at(-1)?.text}</p>}
     <p className="visually-hidden" aria-live="assertive">{said}</p>
-    {allowAI && view === 'Notes' && <div className="transcript-live live-notes" {...tabPanelProps(base, 'Notes')}>
-      {!points.length ? <p className="live-hint">Notes appear every few minutes while people speak.</p>
-        : <ol className="live-points">{points.map((p, i) => <li key={i}>
-          {p.at != null && <span className="cap-time tabular" aria-label={spokenTime(p.at)}>{formatTime(p.at)}</span>}
-          <span>{p.important && <span className="cue-chip">Important</span>}{p.text}</span>
-        </li>)}</ol>}
-    </div>}
-    <div className="transcript-live" ref={list} tabIndex={0} role="log" aria-label="Live captions" hidden={allowAI && view === 'Notes'}
-      id={allowAI ? base + '-panel-Captions' : undefined}
+    <div className="transcript-live" ref={list} tabIndex={0} role="log" aria-label="Live captions"
       onScroll={e => { const el = e.currentTarget; const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd !== follow) setFollow(atEnd); }}>
       {!captions.length && !cap.pending && <p className="live-hint">{stopped ? 'No speech was captured.' : 'Captions appear as people speak.'}</p>}
       {captions.map((line, i) => line.text === MISSED

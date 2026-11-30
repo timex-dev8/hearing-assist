@@ -622,13 +622,6 @@
   font-size: 0.75rem; font-weight: 650; line-height: 1.4; letter-spacing: 0; background: var(--mark); color: var(--mark-ink); }
 .caption.flagged, .transcript li.flagged { box-shadow: inset 3px 0 0 var(--mark); padding-left: 0.75rem; }
 
-/* Live view switch (Captions | Notes) under the live header, and the running notes. */
-.live-views { flex-basis: 100%; }
-.live-views .tabs { margin: 0; }
-.transcript-live[hidden] { display: none; }
-.live-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; max-width: 38ch; font-size: 1.125rem; line-height: 1.45; color: var(--cap-fg, var(--ink)); }
-.live-points li { display: grid; grid-template-columns: auto 1fr; gap: 0.75rem; align-items: baseline; }
-.live-points .cap-time { color: var(--ink-2); font-size: 0.8125rem; }
 
 /* Icons8 Liquid Glass Color: navigation and feature icons. Never stretched, never recoloured. */
 .glass-icon { display: block; flex: none; object-fit: contain; user-select: none; }

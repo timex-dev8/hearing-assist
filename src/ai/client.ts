@@ -18,7 +18,7 @@ async function request<T>(path: string, session: Session, question?: string): Pr
   if (!session.allowAI) throw new Error('Allow AI for this session first.');
   try {
     const response = await fetch('/api/' + path, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90000),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(150_000),
       body: JSON.stringify({ mode: session.mode, transcript: session.captions.filter(c => c.text !== MISSED).map(c => c.text).join('\n'),
         question, ...(path === 'notes' ? { marks: markedPassages(session) } : {}) }),
     });
@@ -35,27 +35,21 @@ const MAX_WAITS = 2;        // a free tier that stays busy longer than this is r
 const MAX_WAIT_S = 120;
 
 /**
- * Notes get one quiet retry for a passing failure (busy model, cold start, dropped connection).
- * A busy free tier (Google's per-minute limit) is waited out, up to twice, with `onWait` telling the screen
- * how many seconds; a used-up daily allowance is reported straight away, since waiting wouldn't help.
+ * One notes request per tap: a failure is shown with its reason, and the student taps Try again if they want,
+ * since every try costs AI credits. The one exception is a busy free tier (Google's per-minute limit): a refused
+ * request isn't billed, so it is waited out, up to twice, with `onWait` telling the screen how many seconds.
+ * A used-up daily allowance is reported straight away, since waiting wouldn't help.
  */
-export async function makeNotes(s: Session, { retryMs = 3000, onWait, sleep = (ms: number) => new Promise(r => setTimeout(r, ms)) }:
-  { retryMs?: number; onWait?: (seconds: number) => void; sleep?: (ms: number) => Promise<unknown> } = {}): Promise<Notes> {
-  let waits = 0, retried = false;
-  for (;;) {
+export async function makeNotes(s: Session, { onWait, sleep = (ms: number) => new Promise(r => setTimeout(r, ms)) }:
+  { onWait?: (seconds: number) => void; sleep?: (ms: number) => Promise<unknown> } = {}): Promise<Notes> {
+  for (let waits = 0; ; waits++) {
     try { return await request<Notes>('notes', s); }
     catch (error) {
       const { status, daily, retryAfter } = error as Failure;
-      if (status === 429 && !daily && waits < MAX_WAITS) {
-        const seconds = Math.min(Math.max(retryAfter ?? 30, 1), MAX_WAIT_S);
-        waits++;
-        onWait?.(seconds);
-        await sleep((seconds + 1) * 1000);
-        continue;
-      }
-      if (retried || status === 400 || status === 413 || status === 429 || !s.allowAI) throw error;
-      retried = true;
-      await sleep(retryMs);
+      if (status !== 429 || daily || waits >= MAX_WAITS) throw error;
+      const seconds = Math.min(Math.max(retryAfter ?? 30, 1), MAX_WAIT_S);
+      onWait?.(seconds);
+      await sleep((seconds + 1) * 1000);
     }
   }
 }

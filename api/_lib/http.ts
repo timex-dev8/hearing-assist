@@ -1,4 +1,4 @@
-import { InputError, ModelError } from './assistant.js';
+import { InputError, ModelError, SetupError } from './assistant.js';
 import { quotaOf } from './quota.js';
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -28,6 +28,7 @@ export function handle(limitBytes: number, run: (body: any) => Promise<unknown>,
     } catch (error) {
       if (error instanceof InputError) return json(400, { error: error.message });
       if (error instanceof ModelError) return json(502, { error: error.message });
+      if (error instanceof SetupError) { console.error(error.message); return json(503, { error: 'The AI isn’t set up on this server yet (no API key).' }); }
       console.error(error instanceof Error ? error.message : error); // includes Google's quota id, for the logs
       // Gemini's free tier counts requests per minute and per day: tell the browser which, and how long to wait.
       const quota = quotaOf(error);
@@ -36,7 +37,9 @@ export function handle(limitBytes: number, run: (body: any) => Promise<unknown>,
         const retryAfter = quota.retryAfter ?? 60;
         return json(429, { error: 'The AI is busy right now. Trying again in a moment.', daily: false, retryAfter }, { 'Retry-After': String(retryAfter) });
       }
-      return json(503, { error: failure });
+      // Google's error number (never its message) tells a rejected request or a wrong model name apart from an outage.
+      const status = (error as { status?: unknown })?.status;
+      return json(503, { error: typeof status === 'number' ? `${failure} (Google error ${status})` : failure });
     }
   };
 }

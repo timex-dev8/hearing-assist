@@ -24,18 +24,19 @@ export function notesToDoc(notes: Notes, captions: Caption[]): DocNode {
     if (!section.items.length) continue;
     const kind: Kind = section.kind ?? (/summary/i.test(section.heading) ? 'text' : 'point');
     content.push({ type: 'heading', attrs: { level: 2 }, content: [txt(section.heading)] });
-    const source = (quote: string): DocNode => ({ type: 'source', attrs: { quote, at: findTime(quote, captions) } });
+    // The link to the moment it was said. A note the server couldn't match to the transcript has no quote, so no link.
+    const source = (quote: string): DocNode[] => quote ? [{ type: 'source', attrs: { quote, at: findTime(quote, captions) } }] : [];
     const main = (text: string, marked?: boolean, bold?: boolean) =>
       txt(text, [...(bold ? [{ type: 'bold' }] : []), ...(marked ? [{ type: 'highlight' }] : [])]);
     const items = section.items.map(item => {
       const m = !!item.marked;
       switch (kind) {
-        case 'text': return para(main(item.text, m), source(item.quote));
-        case 'term': return listItem(para(main(item.text, m, true), txt(' — ' + (item.detail ?? '')), source(item.quote)));
-        case 'qa': return listItem(para(main(item.text, m, true), source(item.quote)), para(txt(item.detail ?? '')));
-        case 'task': return { type: 'taskItem', attrs: { checked: false }, content: [para(main(item.text, m), ...(item.detail ? [txt(' — ' + item.detail)] : []), source(item.quote))] };
-        case 'point': return listItem(para(main(item.text, m), source(item.quote)), ...(item.detail ? [para(txt(item.detail, [{ type: 'italic' }]))] : []));
-        default: return listItem(para(main(item.text, m), source(item.quote)));
+        case 'text': return para(main(item.text, m), ...source(item.quote));
+        case 'term': return listItem(para(main(item.text, m, true), txt(' — ' + (item.detail ?? '')), ...source(item.quote)));
+        case 'qa': return listItem(para(main(item.text, m, true), ...source(item.quote)), para(txt(item.detail ?? '')));
+        case 'task': return { type: 'taskItem', attrs: { checked: false }, content: [para(main(item.text, m), ...(item.detail ? [txt(' — ' + item.detail)] : []), ...source(item.quote))] };
+        case 'point': return listItem(para(main(item.text, m), ...source(item.quote)), ...(item.detail ? [para(txt(item.detail, [{ type: 'italic' }]))] : []));
+        default: return listItem(para(main(item.text, m), ...source(item.quote)));
       }
     });
     if (kind === 'text') content.push(...items);

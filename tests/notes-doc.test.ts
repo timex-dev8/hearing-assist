@@ -80,3 +80,12 @@ test('a document flattens into blocks for Word, and Word export produces a .docx
 test('a blank document has one empty paragraph to type into', () => {
   assert.deepEqual(blankDoc(), { type: 'doc', content: [{ type: 'paragraph' }] });
 });
+
+test('a note with no quote has no source link', () => {
+  const notes: Notes = { version: 2, mode: 'Lecture', summary: '', sections: [
+    { id: 'ideas', heading: 'Main ideas', kind: 'point', items: [{ text: 'Bring goggles.', quote: '' }] },
+  ] };
+  const json = JSON.stringify(notesToDoc(notes, captions));
+  assert.match(json, /Bring goggles\./);
+  assert.doesNotMatch(json, /"source"/);
+});

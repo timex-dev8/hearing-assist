@@ -2,9 +2,8 @@
   "framework": "vite",
   "functions": {
     "api/ask.ts": { "maxDuration": 60 },
-    "api/notes.ts": { "maxDuration": 60 },
-    "api/transcribe.ts": { "maxDuration": 30 },
-    "api/live-notes.ts": { "maxDuration": 30 }
+    "api/notes.ts": { "maxDuration": 120 },
+    "api/transcribe.ts": { "maxDuration": 30 }
   },
   "rewrites": [
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }

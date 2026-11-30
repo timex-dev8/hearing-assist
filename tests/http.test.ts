@@ -9,6 +9,7 @@ const { POST: ask } = await import('../api/ask');
 const { POST: transcribe } = await import('../api/transcribe');
 const { generate } = await import('../api/_lib/gemini');
 const { geminiLimit } = await import('./gemini-errors');
+const { SetupError } = await import('../api/_lib/assistant');
 
 const post = (body: unknown, headers: Record<string, string> = {}) => new Request('https://hearing.example/api/x', {
   method: 'POST', headers: { 'Content-Type': 'application/json', host: 'hearing.example', ...headers }, body: JSON.stringify(body) });
@@ -54,4 +55,19 @@ test('a used-up daily allowance says so plainly, and when it comes back', async 
   assert.equal(body.daily, true);
   assert.match(body.error, /today/i);
   assert.match(body.error, /tomorrow/i);
+});
+
+test('a Google failure says its error number, so it can be told apart from an outage, and a missing key says so', async () => {
+  const body = { transcript: 'Text.', mode: 'Lecture', question: 'x' };
+  vi.mocked(generate).mockRejectedValueOnce(Object.assign(new Error('{"error":{"message":"secret model detail"}}'), { status: 404 }));
+  const failed = await ask(post(body));
+  assert.equal(failed.status, 503);
+  const text = await failed.text();
+  assert.match(text, /Google error 404/);
+  assert.doesNotMatch(text, /secret/);
+
+  vi.mocked(generate).mockRejectedValueOnce(new SetupError('GEMINI_API_KEY is not set.'));
+  const unset = await ask(post(body));
+  assert.equal(unset.status, 503);
+  assert.match((await unset.json()).error, /isn’t set up on this server/);
 });

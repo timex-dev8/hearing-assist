@@ -36,27 +36,23 @@ test('“this will be on the test” flags the moment: an Important tag live, an
   await expect(page.locator('.transcript').getByText('Important').first()).toBeVisible();
 });
 
-test('live notes: a Notes tab beside the captions fills with key points while the session runs', async ({ page }) => {
-  await stubApi(page);
-  const asked: any[] = [];
-  await page.route('**/api/live-notes', route => {
-    asked.push(route.request().postDataJSON());
-    return route.fulfill({ json: { points: [{ text: 'Lab is on Thursday.', quote: 'The lab meets Thursday.', important: true }] } });
-  });
+test('no notes while the session runs: the live screen is captions only, and notes are asked for once, after Save', async ({ page }) => {
+  const { noteRequests } = await stubApi(page);
+  const live: unknown[] = [];
+  await page.route('**/api/live-notes', route => { live.push(route.request().postDataJSON()); return route.fulfill({ json: { points: [] } }); });
   await page.goto('/app/new?mode=Lecture');
   await page.getByRole('switch', { name: /Everyone agrees/ }).check();
   await page.getByRole('button', { name: 'Start live captions' }).click();
-  await expect(page.getByRole('log', { name: 'Live captions' }).getByText('The lab meets Thursday.').first()).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('tab', { name: /Notes/ }).click();
-  await expect(page.getByText('Notes appear every few minutes while people speak.')).toBeVisible();
-  await page.getByRole('tab', { name: /Captions/ }).click();
-  await page.getByRole('button', { name: 'Stop microphone' }).click(); // stopping summarises the last stretch
+  const log = page.getByRole('log', { name: 'Live captions' });
+  await expect(log.getByText('The lab meets Thursday.').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('tab', { name: /Notes/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stop microphone' }).click(); // stopping used to ask for the last stretch
+  await page.waitForTimeout(1000);
+  expect(live).toHaveLength(0);
+  expect(noteRequests).toHaveLength(0);
 
-  await expect(page.getByRole('tab', { name: /Notes.*1/ })).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('tab', { name: /Notes/ }).click();
-  const panel = page.getByRole('tabpanel', { name: /Notes/ });
-  await expect(panel.getByText('Lab is on Thursday.')).toBeVisible();
-  await expect(panel.getByText('Important')).toBeVisible();
-  expect(asked[0].mode).toBe('Lecture');
-  expect(asked[0].transcript).toContain('The lab meets Thursday.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/session\//);
+  await expect.poll(() => noteRequests.length).toBe(1);
+  expect(live).toHaveLength(0);
 });
