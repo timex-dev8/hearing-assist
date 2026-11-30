@@ -2,30 +2,61 @@ import { GoogleGenAI, Modality, type LiveConnectConfig } from '@google/genai';
 import { ModelError, SetupError, type Generate } from './assistant.js';
 import { quotaOf, withQuotaRetry } from './quota.js';
 
-let client: GoogleGenAI | undefined;
-function gemini() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new SetupError('GEMINI_API_KEY is not set.');
-  return client ??= new GoogleGenAI({ apiKey });
-}
-// Free-tier allowances are counted per model. Notes and answers get the best Flash; when its free day is used up
-// they move to the previous Flash, which has its own. Backup captions are plain transcription, so Flash-Lite does
-// them on a third allowance and never uses up the day meant for notes.
-const notesModels = () => [...new Set([process.env.GEMINI_NOTES_MODEL || 'gemini-3.8-flash', process.env.GEMINI_NOTES_FALLBACK_MODEL || 'gemini-3.6-flash'])];
-const transcribeModel = () => process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.5-flash-lite';
+// Google's advice for 500/503 ("temporarily overloaded or down"): wait and retry with exponential backoff and jitter,
+// a few times at most. The SDK does exactly that when asked: about 1 s, then 2 s, then gives up. 429 isn't here: a daily
+// limit can't be waited out, and a per-minute one says how long to wait (withQuotaRetry). 4xx is never retried.
+export const retryOptions = { attempts: 3, initialDelay: 1, maxDelay: 8, expBase: 2, jitter: 1, httpStatusCodes: [500, 502, 503, 504] };
+const clients = new Map<string, GoogleGenAI>();
+const client = (apiKey: string) => clients.get(apiKey) ?? clients.set(apiKey, new GoogleGenAI({ apiKey, httpOptions: { retryOptions } })).get(apiKey)!;
 
-/** Tries the notes models in turn, moving on only when one's free day is used up (a refused request isn't billed). */
-async function withModels<T>(run: (model: string) => Promise<T>): Promise<T> {
+/** GEMINI_API_KEY, then GEMINI_API_KEY_BACKUP if it is set. */
+function apiKeys() {
+  const keys = [...new Set([process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_BACKUP].filter((k): k is string => !!k))];
+  if (!keys.length) throw new SetupError('GEMINI_API_KEY is not set.');
+  return keys;
+}
+const statusOf = (error: unknown) => (error as { status?: unknown })?.status;
+
+/**
+ * Runs a call with the main key; if Google refuses that key (401 or 403: revoked, expired, billing off), runs it once
+ * with the backup key. Overload and limits are the same for every key, so they never touch the backup.
+ */
+async function withKeys<T>(run: (ai: GoogleGenAI) => Promise<T>): Promise<T> {
+  const [main, backup] = apiKeys();
+  try { return await run(client(main)); }
+  catch (error) {
+    if (!backup || (statusOf(error) !== 401 && statusOf(error) !== 403)) throw error;
+    return run(client(backup));
+  }
+}
+
+// Free-tier allowances are counted per model. Notes and answers get the best Flash; when its free day is used up, or
+// it stays overloaded after Google's retries, they move to the previous Flash, then Flash-Lite. Backup captions are
+// plain transcription, so Flash-Lite does them and never uses up the day meant for notes.
+const notesModels = () => [...new Set([process.env.GEMINI_NOTES_MODEL || 'gemini-3.8-flash',
+  process.env.GEMINI_NOTES_FALLBACK_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash-lite'])];
+const transcribeModel = () => process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.5-flash-lite';
+/** No new model after this long: the notes function has 120 s on Vercel. */
+const BUDGET_MS = 80_000;
+
+const overloaded = (error: unknown) => { const s = statusOf(error); return typeof s === 'number' && s >= 500; };
+
+/** Tries the models in turn, moving on only when one's free day is used up or it stays overloaded. */
+async function withModels<T>(run: (ai: GoogleGenAI, model: string) => Promise<T>): Promise<T> {
   const models = notesModels();
+  const start = Date.now();
   for (let i = 0; ; i++) {
-    try { return await withQuotaRetry(() => run(models[i]), { maxWaitS: 20 }); }
-    catch (error) { if (!quotaOf(error)?.daily || i === models.length - 1) throw error; }
+    try { return await withKeys(ai => withQuotaRetry(() => run(ai, models[i]), { maxWaitS: 20 })); }
+    catch (error) {
+      const next = quotaOf(error)?.daily || overloaded(error);
+      if (!next || i === models.length - 1 || Date.now() - start > BUDGET_MS) throw error;
+    }
   }
 }
 
 /** Notes: the short prompt as the instruction, the transcript as the message, plain text back. Nothing else. */
 export async function writeText(prompt: string, transcript: string) {
-  const reply = await withModels(model => gemini().models.generateContent({
+  const reply = await withModels((ai, model) => ai.models.generateContent({
     model,
     contents: [{ role: 'user', parts: [{ text: transcript }] }],
     config: { systemInstruction: prompt },
@@ -36,7 +67,7 @@ export async function writeText(prompt: string, transcript: string) {
 
 /** Structured JSON generation, used by Ask AI. */
 export const generate: Generate = async (system, data, schema) => {
-  const reply = await withModels(model => gemini().models.generateContent({
+  const reply = await withModels((ai, model) => ai.models.generateContent({
     model,
     contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
     // No temperature: Gemini 3 deprecates it and warns it will be rejected. Thinking stays at the model's default.
@@ -58,7 +89,7 @@ const transcribeRules = 'You transcribe a short clip of live classroom or meetin
 
 /** Transcribe one WAV clip. `context` is the end of the transcript so far, for continuity only. */
 export async function transcribe(wavBase64: string, context: string) {
-  const reply = await withQuotaRetry(() => gemini().models.generateContent({
+  const reply = await withKeys(ai => withQuotaRetry(() => ai.models.generateContent({
     model: transcribeModel(),
     contents: [{ role: 'user', parts: [
       { text: context ? 'Earlier transcript (do not repeat it): ' + context : 'This is the start of the recording.' },
@@ -66,7 +97,7 @@ export async function transcribe(wavBase64: string, context: string) {
     ] }],
     config: { systemInstruction: transcribeRules, responseMimeType: 'application/json',
       responseJsonSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } },
-  }), { maxWaitS: 10, retryOverloaded: true });
+  }), { maxWaitS: 10 }));
   if (!reply.text?.trim()) return '';
   const text = readJson(reply.text).text;
   return typeof text === 'string' ? text.trim() : '';
@@ -85,8 +116,7 @@ export const liveConfig: LiveConnectConfig = {
  * (serverless functions can't hold a WebSocket open); the API key itself never leaves the server.
  */
 export async function liveToken() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new SetupError('GEMINI_API_KEY is not set.');
+  const [apiKey] = apiKeys();
   const model = liveModel();
   const now = Date.now();
   const token = await new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1alpha' } }).authTokens.create({

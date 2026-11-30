@@ -39,6 +39,8 @@ export function handle(limitBytes: number, run: (body: any) => Promise<unknown>,
       }
       // Google's error number (never its message) tells a rejected request or a wrong model name apart from an outage.
       const status = (error as { status?: unknown })?.status;
+      if (typeof status === 'number' && status >= 500)
+        return json(503, { error: `Google’s AI is overloaded right now. Your transcript is saved. Try again in a few minutes. (Google error ${status})` });
       return json(503, { error: typeof status === 'number' ? `${failure} (Google error ${status})` : failure });
     }
   };

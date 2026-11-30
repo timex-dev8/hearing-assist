@@ -71,3 +71,13 @@ test('a Google failure says its error number, so it can be told apart from an ou
   assert.equal(unset.status, 503);
   assert.match((await unset.json()).error, /isn’t set up on this server/);
 });
+
+test('Google still overloaded after every retry and model: the student is told so in plain words, with the number', async () => {
+  vi.mocked(generate).mockRejectedValueOnce(Object.assign(new Error('{"error":{"message":"secret"}}'), { status: 503 }));
+  const failed = await ask(post({ transcript: 'Text.', mode: 'Lecture', question: 'x' }));
+  assert.equal(failed.status, 503);
+  const { error } = await failed.json();
+  assert.match(error, /Google’s AI is overloaded right now/);
+  assert.match(error, /Try again in a few minutes/);
+  assert.match(error, /\(Google error 503\)/);
+});

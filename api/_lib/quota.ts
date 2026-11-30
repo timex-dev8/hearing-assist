@@ -15,15 +15,13 @@ export function quotaOf(error: unknown): Quota | null {
 }
 
 /**
- * Waits out one short per-minute limit on the server (a refused request isn't billed). With `retryOverloaded`,
- * an overloaded model (503) gets one more try after a short pause: worth it for a tiny caption clip, not for notes,
- * where a second try would spend the credits twice.
+ * Waits out one short per-minute limit on the server (a refused request isn't billed). Overload (5xx) is retried by
+ * the SDK itself, with Google's backoff (see retryOptions in gemini.ts).
  */
-export async function withQuotaRetry<T>(call: () => Promise<T>, { maxWaitS, retryOverloaded = false, sleep = (ms: number) => new Promise(r => setTimeout(r, ms)) }:
-  { maxWaitS: number; retryOverloaded?: boolean; sleep?: (ms: number) => Promise<unknown> }): Promise<T> {
+export async function withQuotaRetry<T>(call: () => Promise<T>, { maxWaitS, sleep = (ms: number) => new Promise(r => setTimeout(r, ms)) }:
+  { maxWaitS: number; sleep?: (ms: number) => Promise<unknown> }): Promise<T> {
   try { return await call(); }
   catch (error) {
-    if (retryOverloaded && (error as { status?: number })?.status === 503) { await sleep(2_000); return call(); }
     const quota = quotaOf(error);
     if (!quota || quota.daily || quota.retryAfter === undefined || quota.retryAfter > maxWaitS) throw error;
     await sleep(quota.retryAfter * 1000);
