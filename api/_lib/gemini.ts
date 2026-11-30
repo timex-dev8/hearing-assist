@@ -1,6 +1,6 @@
 import { GoogleGenAI, Modality, type LiveConnectConfig } from '@google/genai';
 import { ModelError, SetupError, type Generate } from './assistant.js';
-import { withQuotaRetry } from './quota.js';
+import { quotaOf, withQuotaRetry } from './quota.js';
 
 let client: GoogleGenAI | undefined;
 function gemini() {
@@ -8,18 +8,29 @@ function gemini() {
   if (!apiKey) throw new SetupError('GEMINI_API_KEY is not set.');
   return client ??= new GoogleGenAI({ apiKey });
 }
-const notesModel = () => process.env.GEMINI_NOTES_MODEL || 'gemini-3.8-flash';
-const transcribeModel = () => process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.8-flash';
+// Free-tier allowances are counted per model. Notes and answers get the best Flash; when its free day is used up
+// they move to the previous Flash, which has its own. Backup captions are plain transcription, so Flash-Lite does
+// them on a third allowance and never uses up the day meant for notes.
+const notesModels = () => [...new Set([process.env.GEMINI_NOTES_MODEL || 'gemini-3.8-flash', process.env.GEMINI_NOTES_FALLBACK_MODEL || 'gemini-3.6-flash'])];
+const transcribeModel = () => process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.5-flash-lite';
 
 /** Structured JSON generation used by notes and Q&A. */
 export const generate: Generate = async (system, data, schema) => {
-  const reply = await withQuotaRetry(() => gemini().models.generateContent({
-    model: notesModel(),
-    contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
-    // No temperature: Gemini 3 deprecates it and warns it will be rejected. Thinking stays at the model's default.
-    config: { systemInstruction: system, responseMimeType: 'application/json', responseJsonSchema: schema },
-  }), { maxWaitS: 20 });
-  return readJson(reply.text);
+  const models = notesModels();
+  for (const [i, model] of models.entries()) {
+    try {
+      const reply = await withQuotaRetry(() => gemini().models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
+        // No temperature: Gemini 3 deprecates it and warns it will be rejected. Thinking stays at the model's default.
+        config: { systemInstruction: system, responseMimeType: 'application/json', responseJsonSchema: schema },
+      }), { maxWaitS: 20 });
+      return readJson(reply.text);
+    } catch (error) {
+      // A used-up free day on this model: try the next one (a refused request isn't billed). Anything else is final.
+      if (!quotaOf(error)?.daily || i === models.length - 1) throw error;
+    }
+  }
 };
 
 /** The model's JSON reply. An empty (say, blocked) or garbled reply is a model error with a message the student can read. */
