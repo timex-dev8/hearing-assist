@@ -19,7 +19,7 @@ test('if the notes editor can’t load, the notes still show, and Try again open
   await expect(page.getByRole('textbox', { name: /Notes for/ })).toContainText('Lab is on Thursday.');
 });
 
-test('“this will be on the test” flags the moment: an Important tag live, and the notes are asked to cover it', async ({ page }) => {
+test('“this will be on the test” flags the moment: an Important tag live and in the transcript, and the notes get the whole transcript', async ({ page }) => {
   const { noteRequests } = await stubApi(page);
   await page.route('**/api/transcribe', route => route.fulfill({ json: { text: 'Osmosis moves water. This will be on the test.' } }));
   await page.goto('/app/new?mode=Lecture');
@@ -31,7 +31,9 @@ test('“this will be on the test” flags the moment: an Important tag live, an
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/session\//);
   await expect.poll(() => noteRequests.length).toBeGreaterThan(0);
-  expect(noteRequests[0].marks).toContain('Osmosis moves water. This will be on the test.');
+  // Notes are one simple request: the mode and the transcript, nothing else.
+  expect(Object.keys(noteRequests[0]).sort()).toEqual(['mode', 'transcript']);
+  expect(noteRequests[0].transcript).toContain('Osmosis moves water. This will be on the test.');
   await page.getByRole('tab', { name: /Transcript/ }).click();
   await expect(page.locator('.transcript').getByText('Important').first()).toBeVisible();
 });

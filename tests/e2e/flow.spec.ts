@@ -49,9 +49,10 @@ test('consent, live captions from audio clips, a mark, save, AI notes doc, ask, 
   const editor = page.getByRole('textbox', { name: 'Notes for Lab meeting' });
   await expect(editor).toContainText('Lab is on Thursday.', { timeout: 15_000 });
   await expect(editor.getByRole('heading', { name: 'Action items' })).toBeVisible();
-  // The marked passage went to the AI with the transcript.
+  // One simple request: the mode and the whole transcript.
+  expect(noteRequests).toHaveLength(1);
   expect(noteRequests[0].mode).toBe('Meeting');
-  expect(noteRequests[0].marks.length).toBeGreaterThan(0);
+  expect(noteRequests[0].transcript).toContain('The lab meets Thursday.');
 
   await page.getByRole('tab', { name: 'Ask AI' }).click();
   await page.getByLabel('Question about this session').fill('When is the lab?');

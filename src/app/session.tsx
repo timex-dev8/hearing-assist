@@ -196,7 +196,7 @@ function NotesPanel({ session, job, auto, docKey, onSave, onSource, onGenerate, 
     <div className="notes-offer card">
       <span className="offer-glyph" aria-hidden="true"><Icon name="sparkle" size={26} fill /></span>
       <h2 className="offer-title">{session.allowAI ? 'Write notes from this transcript' : 'Get notes for this session'}</h2>
-      <p>{info.gets}. Every line links to the moment it was said.</p>
+      <p>{info.gets}, written from the transcript.</p>
       <ul className="offer-sections" aria-label="Sections">{templates[session.mode].map(s => <li key={s.id}>{s.heading}</li>)}</ul>
       {session.allowAI ? <Button icon="sparkle" onClick={onGenerate}>{job?.error ? 'Try again' : 'Write notes'}</Button>
         : <><Button icon="sparkle" onClick={onAllow}>Write notes with AI</Button>

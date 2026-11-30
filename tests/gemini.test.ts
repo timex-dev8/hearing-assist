@@ -16,7 +16,7 @@ vi.mock('@google/genai', async importOriginal => {
   return { ...real, GoogleGenAI };
 });
 const { geminiLimit } = await import('./gemini-errors');
-const { generate, transcribe } = await import('../api/_lib/gemini');
+const { generate, transcribe, writeText } = await import('../api/_lib/gemini');
 const { ModelError } = await import('../api/_lib/assistant');
 
 beforeEach(() => { sent.length = 0; reply = { text: '{"items":[]}' }; refuse = () => null; vi.stubEnv('GEMINI_API_KEY', 'test-key'); });
@@ -59,4 +59,22 @@ test('if both free days are used up, the daily limit is reported; other errors d
   refuse = () => Object.assign(new Error('bad request'), { status: 400 });
   await assert.rejects(generate('rules', {}, {}), { status: 400 });
   assert.equal(sent.length, 1);
+});
+
+test('notes are one plain-text request: the short prompt as the instruction, the transcript as the message, no JSON mode', async () => {
+  reply = { text: '## Summary\nOsmosis.' };
+  assert.equal(await writeText('Write study notes…', 'Osmosis is water moving.'), '## Summary\nOsmosis.');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].model, 'gemini-3.8-flash');
+  assert.equal(sent[0].config.systemInstruction, 'Write study notes…');
+  assert.deepEqual(sent[0].contents, [{ role: 'user', parts: [{ text: 'Osmosis is water moving.' }] }]);
+  assert.equal(sent[0].config.responseMimeType, undefined);
+  assert.equal(sent[0].config.responseJsonSchema, undefined);
+});
+
+test('plain-text notes also move to 3.6 Flash when 3.8 Flash’s free day is used up', async () => {
+  reply = { text: 'Notes.' };
+  refuse = model => model === 'gemini-3.8-flash' ? geminiLimit('GenerateRequestsPerDayPerProjectPerModel-FreeTier') : null;
+  assert.equal(await writeText('p', 't'), 'Notes.');
+  assert.deepEqual(sent.map(r => r.model), ['gemini-3.8-flash', 'gemini-3.6-flash']);
 });

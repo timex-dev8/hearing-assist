@@ -14,23 +14,35 @@ function gemini() {
 const notesModels = () => [...new Set([process.env.GEMINI_NOTES_MODEL || 'gemini-3.8-flash', process.env.GEMINI_NOTES_FALLBACK_MODEL || 'gemini-3.6-flash'])];
 const transcribeModel = () => process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.5-flash-lite';
 
-/** Structured JSON generation used by notes and Q&A. */
-export const generate: Generate = async (system, data, schema) => {
+/** Tries the notes models in turn, moving on only when one's free day is used up (a refused request isn't billed). */
+async function withModels<T>(run: (model: string) => Promise<T>): Promise<T> {
   const models = notesModels();
-  for (const [i, model] of models.entries()) {
-    try {
-      const reply = await withQuotaRetry(() => gemini().models.generateContent({
-        model,
-        contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
-        // No temperature: Gemini 3 deprecates it and warns it will be rejected. Thinking stays at the model's default.
-        config: { systemInstruction: system, responseMimeType: 'application/json', responseJsonSchema: schema },
-      }), { maxWaitS: 20 });
-      return readJson(reply.text);
-    } catch (error) {
-      // A used-up free day on this model: try the next one (a refused request isn't billed). Anything else is final.
-      if (!quotaOf(error)?.daily || i === models.length - 1) throw error;
-    }
+  for (let i = 0; ; i++) {
+    try { return await withQuotaRetry(() => run(models[i]), { maxWaitS: 20 }); }
+    catch (error) { if (!quotaOf(error)?.daily || i === models.length - 1) throw error; }
   }
+}
+
+/** Notes: the short prompt as the instruction, the transcript as the message, plain text back. Nothing else. */
+export async function writeText(prompt: string, transcript: string) {
+  const reply = await withModels(model => gemini().models.generateContent({
+    model,
+    contents: [{ role: 'user', parts: [{ text: transcript }] }],
+    config: { systemInstruction: prompt },
+  }));
+  if (!reply.text?.trim()) throw new ModelError('The AI sent back an empty reply. Try again.');
+  return reply.text;
+}
+
+/** Structured JSON generation, used by Ask AI. */
+export const generate: Generate = async (system, data, schema) => {
+  const reply = await withModels(model => gemini().models.generateContent({
+    model,
+    contents: [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }],
+    // No temperature: Gemini 3 deprecates it and warns it will be rejected. Thinking stays at the model's default.
+    config: { systemInstruction: system, responseMimeType: 'application/json', responseJsonSchema: schema },
+  }));
+  return readJson(reply.text);
 };
 
 /** The model's JSON reply. An empty (say, blocked) or garbled reply is a model error with a message the student can read. */

@@ -27,65 +27,6 @@ test('every mode has its own template, ending in something to act on or study', 
   for (const mode of modes) assert.equal(new Set(templates[mode].map(s => s.id)).size, templates[mode].length);
 });
 
-for (const mode of modes) {
-  test(mode + ' notes keep the template order and discard unsupported items', async () => {
-    const [first, second] = templates[mode];
-    const notes: any = await assist('notes', { transcript, mode }, async (_rules, data: any) => {
-      assert.deepEqual(data.sections.map((s: any) => s.id), templates[mode].map(s => s.id));
-      return { items: [
-        { section: second.id, text: 'Lab is Thursday.', detail: 'Bring a notebook.', quote: 'The lab meets on Thursday.' },
-        { section: first.id, text: 'The lab moved.', detail: '', quote: 'The lab meets on Thursday.' },
-        { section: first.id, text: 'Meet Friday.', detail: '', quote: 'We meet Friday.' },
-        { section: 'made-up', text: 'Nope.', detail: '', quote: 'Bring your notebook.' },
-      ] };
-    });
-    assert.equal(notes.version, 2);
-    assert.equal(notes.mode, mode);
-    assert.deepEqual(notes.sections.map((s: any) => s.id), [first.id, second.id]);
-    assert.equal(notes.sections[0].items.length, 1);
-    assert.equal(notes.sections[0].kind, first.kind);
-    assert.equal(notes.summary, 'The lab moved.');
-  });
-}
-
-test('terms and questions need their second half; tasks never gain an owner or date that was not said', async () => {
-  const notes: any = await assist('notes', { transcript, mode: 'Lecture' }, async () => ({ items: [
-    { section: 'terms', text: 'Osmosis', detail: 'Water moving across a membrane.', quote: 'Osmosis is water moving across a membrane.' },
-    { section: 'terms', text: 'Diffusion', detail: '', quote: 'Bring your notebook.' },
-    { section: 'check', text: 'What is osmosis?', detail: 'Water crossing a membrane.', quote: 'Osmosis is water moving across a membrane.' },
-  ] }));
-  const terms = notes.sections.find((s: any) => s.id === 'terms');
-  assert.deepEqual(terms.items.map((i: any) => i.text), ['Osmosis']);
-  assert.equal(notes.sections.find((s: any) => s.id === 'check').items[0].detail, 'Water crossing a membrane.');
-
-  const meeting: any = await assist('notes', { transcript, mode: 'Meeting' }, async () => ({ items: [
-    { section: 'actions', text: 'Email the slides', detail: 'Priya, by Friday', quote: 'Priya will email the slides by Friday.' },
-    { section: 'actions', text: 'Book the room', detail: 'Sam, by Monday', quote: 'The lab meets on Thursday.' },
-  ] }));
-  const actions = meeting.sections.find((s: any) => s.id === 'actions').items;
-  assert.equal(actions[0].detail, 'Priya, by Friday');
-  assert.equal(actions[1].detail, undefined, 'an owner and date not in the transcript are dropped');
-});
-
-test('marked passages are sent to the model and flagged on the notes that cite them', async () => {
-  const notes: any = await assist('notes', { transcript, mode: 'Lecture', marks: ['Osmosis is water moving across a membrane.'] },
-    async (rules, data: any) => {
-      assert.match(rules, /marked/i);
-      assert.deepEqual(data.marked, ['Osmosis is water moving across a membrane.']);
-      return { items: [
-        { section: 'summary', text: 'Covered osmosis.', detail: '', quote: 'Osmosis is water moving across a membrane.' },
-        { section: 'ideas', text: 'Lab is Thursday.', detail: '', quote: 'The lab meets on Thursday.' },
-      ] };
-    });
-  assert.equal(notes.sections[0].items[0].marked, true);
-  assert.equal(notes.sections[1].items[0].marked, undefined);
-});
-
-test('rejects unknown modes and malformed marks before contacting the model', async () => {
-  await assert.rejects(assist('notes', { transcript, mode: 'Party' }, async () => assert.fail()), /Lecture/);
-  await assert.rejects(assist('notes', { transcript, mode: 'Lecture', marks: 'oops' }, async () => assert.fail()), /marked/i);
-});
-
 test('chunks keep the end of long input and split very long utterances', () => {
   const source = 'A'.repeat(17000) + ' LAST';
   const parts = splitText(source, 6000);
@@ -107,40 +48,16 @@ test('a later correction is considered before answering across chunks', async ()
     });
   assert.equal(result.quote, change);
 });
-test('rejects empty transcripts before contacting the model', async () => {
-  await assert.rejects(assist('notes', { transcript: ' ', mode: 'Lecture' }, async () => assert.fail()), /transcript/i);
-});
-
-test('an hour-long lecture is one notes request, not one per few pages (free-tier limits are per request)', async () => {
-  let calls = 0;
-  const hour = 'The cell membrane controls what enters the cell. '.repeat(1100); // about 55,000 characters
-  await assist('notes', { transcript: hour, mode: 'Lecture' }, async () => {
-    calls++;
-    return { items: [{ section: templates.Lecture[0].id, text: 'Membranes control entry.', detail: '', quote: 'The cell membrane controls what enters the cell.' }] };
-  });
-  assert.equal(calls, 1);
+test('Ask refuses an unknown mode, an empty transcript or no question before contacting the model', async () => {
+  const never = async () => assert.fail();
+  await assert.rejects(assist('ask', { transcript, mode: 'Party', question: 'When?' }, never), /Lecture/);
+  await assert.rejects(assist('ask', { transcript: ' ', mode: 'Lecture', question: 'When?' }, never), /transcript/i);
+  await assert.rejects(assist('ask', { transcript, mode: 'Lecture', question: ' ' }, never), /question/i);
 });
 
 test('a quote that differs only in case, punctuation or apostrophes still counts, stored in the transcript’s own words', async () => {
   const said = 'So don’t forget: osmosis is passive, it needs no energy. Next, diffusion.';
-  const notes: any = await assist('notes', { transcript: said, mode: 'Lecture' }, async () => ({ items: [
-    { section: 'summary', text: 'Osmosis is passive.', detail: '', quote: "don't forget osmosis is passive it needs no energy" },
-  ] }));
-  assert.equal(notes.sections[0].items[0].quote, 'don’t forget: osmosis is passive, it needs no energy');
-});
-
-test('one notes request per tap: an unreadable reply is not retried (each retry costs credits)', async () => {
-  let calls = 0;
-  await assert.rejects(assist('notes', { transcript, mode: 'Lecture' }, async () => { calls++; return { nonsense: true }; }), /couldn’t write notes/i);
-  assert.equal(calls, 1);
-});
-
-test('a note quoted loosely (most of its words were said) is kept without a link; a made-up quote is still dropped', async () => {
-  const notes: any = await assist('notes', { transcript, mode: 'Lecture' }, async () => ({ items: [
-    { section: 'summary', text: 'Lab is Thursday.', detail: '', quote: 'The lab meets on Thursday.' },
-    { section: 'ideas', text: 'Bring a notebook.', detail: '', quote: 'remember to bring your notebook' },
-    { section: 'ideas', text: 'Bring goggles.', detail: '', quote: 'goggles are required' },
-  ] }));
-  const ideas = notes.sections.find((s: any) => s.id === 'ideas');
-  assert.deepEqual(ideas.items, [{ text: 'Bring a notebook.', quote: '' }]);
+  const answer: any = await assist('ask', { transcript: said, mode: 'Lecture', question: 'Does osmosis need energy?' }, async () =>
+    ({ answer: 'No, it is passive.', quote: "don't forget osmosis is passive it needs no energy" }));
+  assert.equal(answer.quote, 'don’t forget: osmosis is passive, it needs no energy');
 });
