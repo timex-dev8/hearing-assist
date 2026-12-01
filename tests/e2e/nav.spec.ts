@@ -61,10 +61,10 @@ test('the tab and home-screen icons are the Clarity logo, at URLs no browser has
   await page.goto('/'); await ready(page);
   const icons = await page.locator('link[rel="icon"]').evaluateAll(els => els.map(el => el.getAttribute('href')!));
   const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
-  expect(icons).toEqual(['/clarity-icon.png', '/clarity-icon-192.png']); // 192 px for Google Search, which wants 48+
-  expect(touch).toBe('/clarity-touch-icon.png');
+  expect(icons).toEqual(['/favicon.ico?v=robot', '/robot-icon-48.png', '/robot-icon-192.png']); // 192 px for Google Search, which wants 48+
+  expect(touch).toBe('/robot-touch-icon.png');
   const manifest = await (await request.get('/manifest.webmanifest')).json();
-  expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual(['/clarity-icon-192.png', '/clarity-icon-512.png']);
+  expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual(['/robot-icon-192.png', '/robot-icon-512.png']);
   expect(manifest.id).toBe('/app');
   // Chrome, bookmarks and Google ask for /favicon.ico on their own: it is the logo, not the app's HTML page.
   const ico = await request.get('/favicon.ico');
