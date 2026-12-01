@@ -218,9 +218,18 @@ function glideLines(box: HTMLElement, shift: number) {
 }
 
 /**
- * The newest line, word by word, like lyrics: each word fades from grey to full brightness when it arrives.
+ * The newest line, word by word, like lyrics: each word fades from grey to full brightness when it arrives, and once
+ * a sentence is finished it steps back to grey too, so only the sentence being spoken is bright.
  * A word keeps its key while it stays the same, so only new or revised words animate.
  */
 function Words({ text }: { text: string }) {
-  return <>{text.split(/(\s+)/).map((part, i) => /^\s*$/.test(part) ? part : <span key={i + ':' + part} className="w">{part}</span>)}</>;
+  // Everything before the last finished sentence is 'past': it dims, and only the sentence being spoken stays bright.
+  const ends = [...text.matchAll(/[.!?…]["”’)\]]*\s+(?=\S)/g)];
+  const current = ends.length ? ends.at(-1)!.index! + ends.at(-1)![0].length : 0;
+  let at = 0;
+  return <>{text.split(/(\s+)/).map((part, i) => {
+    const start = at;
+    at += part.length;
+    return /^\s*$/.test(part) ? part : <span key={i + ':' + part} className={start < current ? 'w past' : 'w'}>{part}</span>;
+  })}</>;
 }
