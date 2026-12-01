@@ -93,13 +93,26 @@ test.describe('with motion', () => {
     await expect(page.getByRole('button', { name: 'Replay demo' })).toBeVisible({ timeout: 10_000 });
   });
 
-  test('a section below the fold fades in once it scrolls into view', async ({ page }) => {
+  test('a section below the fold arrives as one wave when it scrolls into view: label, heading, then content', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto('/'); await ready(page);
     const faq = page.locator('section[data-reveal="faq"]');
-    await expect(faq).toHaveCSS('opacity', '0');
+    const parts = faq.locator('.l-wrap > *');
+    await expect(faq).toHaveCSS('opacity', '1'); // the section itself never moves
+    await expect(parts.first()).toHaveCSS('opacity', '0');
     await faq.scrollIntoViewIfNeeded();
-    await expect(faq).toHaveCSS('opacity', '1');
+    await expect(parts.first()).toHaveCSS('opacity', '1');
+    await expect(parts.last()).toHaveCSS('opacity', '1');
+    const delays = await parts.evaluateAll(els => els.map(el => parseFloat(getComputedStyle(el).transitionDelay)));
+    expect(delays[0]).toBe(0);
+    expect(delays[1]).toBeGreaterThan(0); // the next part follows a beat later
+  });
+
+  test('menu links glide to their section on this page only', async ({ page }) => {
+    await page.goto('/'); await ready(page);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('smooth');
+    await page.goto('/app'); await ready(page);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
   });
 });
 

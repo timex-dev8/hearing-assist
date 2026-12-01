@@ -189,8 +189,21 @@
 .l-kick { font-size: 0.9375rem; font-weight: 500; color: var(--t3); margin-bottom: 12px; }
 .l-h2 { font-size: clamp(1.9rem, 3.4vw, 2.75rem); line-height: 1.08; letter-spacing: -0.025em; max-width: 720px; }
 .l-leadx { margin-top: 16px; font-size: 1.125rem; color: var(--t2); max-width: 560px; }
-.rv-pre { opacity: 0; transform: translateY(12px); }
-.rv-in { opacity: 1; transform: none; transition: opacity 400ms var(--ease), transform 400ms var(--ease); }
+/* A section's parts arrive as one wave when it scrolls into view: the label, then the heading, then what it shows.
+   The section itself stays put (one entrance per container), and each step waits a little less than the last, so the
+   group reads as one motion rather than a queue. Seen once per visit, so it gets marketing timing. Transform and
+   opacity only; Reduce Motion skips it (see use-reveal). */
+.rv-pre .l-wrap > * { opacity: 0; translate: 0 20px; }
+.rv-in .l-wrap > * { transition: opacity 600ms var(--ease-out-strong), translate 600ms var(--ease-out-strong); }
+.rv-in .l-wrap > :nth-child(2) { transition-delay: 110ms; }
+.rv-in .l-wrap > :nth-child(3) { transition-delay: 200ms; }
+.rv-in .l-wrap > :nth-child(n + 4) { transition-delay: 270ms; }
+.landing { --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1); }
+
+/* Menu and footer links glide to their section instead of jumping, landing below the sticky bar. Only on this page:
+   the app scrolls to the top on every screen change, which must stay instant. */
+html:has(.landing) { scroll-behavior: smooth; scroll-padding-top: 88px; }
+@media (prefers-reduced-motion: reduce) { html:has(.landing) { scroll-behavior: auto; } }
 
 /* How it works: four step cards on a grey tint */
 .l-steps { margin-top: 48px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -255,7 +268,13 @@
 }
 
 /* Questions */
-.l-faq-list { margin-top: 32px; max-width: 860px; padding: 0 24px; }
+.l-faq-list { margin-top: 32px; padding: 0 24px; }
+/* Wide screens: the heading on the left, the questions filling the rest, so the band has no empty right half. */
+@container landing (min-width: 900px) {
+  .l-faq { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; align-items: start; }
+  .l-faq-head { position: sticky; top: 96px; }
+  .l-faq-list { margin-top: 0; padding: 0 32px; }
+}
 .l-faq-list details { box-shadow: inset 0 -1px 0 var(--hair); }
 .l-faq-list details:last-child { box-shadow: none; }
 .l-faq-list summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; padding: 16px 0; cursor: pointer; list-style: none; font-size: 1.0625rem; font-weight: 600; }

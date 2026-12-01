@@ -206,9 +206,11 @@ export function Landing() {
       </Section>
 
       <Section reveal="faq" labelledBy="faq-h" className="l-band">
-        <div className="l-wrap">
-          <p className="l-kick">Questions</p>
-          <h2 id="faq-h" className="l-h2">Before your first class</h2>
+        <div className="l-wrap l-faq">
+          <div className="l-faq-head">
+            <p className="l-kick">Questions</p>
+            <h2 id="faq-h" className="l-h2">Before your first class</h2>
+          </div>
           <div className="l-faq-list l-card">
             {faqs.map(([q, a]) => <details key={q}>
               <summary>{q}<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></summary>
