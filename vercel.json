@@ -2,6 +2,7 @@
   "framework": "vite",
   "functions": {
     "api/ask.ts": { "maxDuration": 60 },
+    "api/cards.ts": { "maxDuration": 120 },
     "api/notes.ts": { "maxDuration": 120 },
     "api/transcribe.ts": { "maxDuration": 30 }
   },

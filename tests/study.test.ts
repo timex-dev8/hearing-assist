@@ -46,3 +46,17 @@ test('topics are the sessions that can make cards, with how many; nothing become
   assert.deepEqual(cardsFrom(sessions, ['a']).map(c => c.front), ['Osmosis', 'Why do cells swell?']);
   assert.deepEqual(cardsFrom(sessions, ['b', 'gone']), []);
 });
+
+test('a question and answer saved as two items still make a card', () => {
+  const split = (items: any[]): Session[] => [{ ...base, id: 's', title: 'Old', mode: 'Lecture', notes: { summary: '', sections: [{ heading: 'Check yourself', kind: 'qa', items }] } }];
+  const q = { text: 'Why do cells swell?', quote: '' };
+  for (const answer of [{ text: 'Water flows in.', quote: '' }, { text: '*Answer', detail: '* Water flows in.', quote: '' }])
+    assert.deepEqual(cardsFrom(split([q, answer])).map(c => [c.front, c.back]), [['Why do cells swell?', 'Water flows in.']]);
+});
+
+test('a session with speech but no cards can be picked, unless AI is off for it; questions made for it become cards', () => {
+  const s: Session = { ...base, id: 'm', title: 'Standup', mode: 'Meeting', captions: [{ text: 'Ship it Friday.', at: 0 }] };
+  assert.deepEqual(topicsFrom([s]), [{ id: 'm', title: 'Standup', mode: 'Meeting', count: 0 }]);
+  assert.equal(topicsFrom([{ ...s, allowAI: false }])[0].off, true);
+  assert.equal(cardsFrom([{ ...s, cards: [{ text: 'When?', detail: 'Friday.', quote: '' }] }])[0].back, 'Friday.');
+});

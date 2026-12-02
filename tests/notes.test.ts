@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { notesPrompt, readNotes, writeNotes } from '../api/_lib/notes';
+import { notesPrompt, readNotes, writeNotes, writeCards } from '../api/_lib/notes';
 import { templates } from '../shared/modes';
 
 const transcript = 'Osmosis is water moving across a membrane. That will be on the exam. Bring your notebook on Thursday.';
@@ -84,4 +84,24 @@ test('the request’s detail reaches the prompt; no detail means medium, and an 
   await writeNotes({ mode: 'Lecture', transcript }, write);
   assert.deepEqual(prompts, [notesPrompt('Lecture', 'high'), notesPrompt('Lecture', 'medium')]);
   await assert.rejects(writeNotes({ mode: 'Lecture', transcript, detail: 'max' }, async () => assert.fail('no call')), /Low, Medium or High/);
+});
+
+test('terms and questions keep their answers however the model lays them out', () => {
+  const pairs = (md: string) => readNotes('Lecture', md).sections.flatMap(x => x.items.map(i => [i.text, i.detail]));
+  const q = [['Why do cells swell?', 'Water flows in.'], ['What is ATP?', 'Energy.']];
+  assert.deepEqual(pairs('## Check yourself\n- **Why do cells swell?**\n  Water flows in.\n- **What is ATP?**\n  Energy.'), q);
+  assert.deepEqual(pairs('## Check yourself\n- **Why do cells swell?**\n  - Water flows in.\n- **What is ATP?**\n  - Energy.'), q);
+  assert.deepEqual(pairs('**Check yourself**\n1. **Why do cells swell?**\n\n   *Answer:* Water flows in.\n\n2. **What is ATP?**\n\n   **Answer:** Energy.'), q);
+  assert.deepEqual(pairs('## Check yourself\n**Why do cells swell?**\nWater flows in.\n\n**What is ATP?**\nEnergy.'), q);
+  const terms = [['Osmosis', 'water moves'], ['Diffusion', 'particles spread']];
+  assert.deepEqual(pairs('**Key terms**\n- Osmosis - water moves\n- *Diffusion*: particles spread'), terms);
+  assert.deepEqual(pairs('## Key terms\n  - Osmosis: water moves\n  - Diffusion: particles spread'), terms);
+});
+
+test('cards can be written straight from any transcript; a reply without cards is an error', async () => {
+  const input = { transcript: 'The write-up is due Friday.', mode: 'Meeting' };
+  const { cards } = await writeCards(input, async () => '## Flashcards\n- **When is it due?** Friday.');
+  assert.deepEqual(cards, [{ text: 'When is it due?', detail: 'Friday.', quote: '' }]);
+  await assert.rejects(writeCards(input, async () => 'Sorry.'), /couldn’t make cards/);
+  await assert.rejects(writeCards({ ...input, transcript: ' ' }, async () => assert.fail()), /transcript/);
 });

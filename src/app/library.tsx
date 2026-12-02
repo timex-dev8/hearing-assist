@@ -3,15 +3,16 @@ import { Page } from './shell';
 import { Button, Choice, GlassIcon, Icon } from '../components/ui';
 import { modeClasses, modes, type Mode } from '../notes/modes';
 import { SessionRow } from './session-row';
+import { GroupList } from './groups';
 import { docToText } from '../notes/doc';
 import { dayBucket } from '../util/time';
 import type { NoteJob } from '../ai/use-notes';
-import type { Session } from '../types';
+import type { Group, Session } from '../types';
 
 type Filter = 'All' | Mode;
 const haystack = (s: Session) => [s.title, s.mode, s.notes?.summary ?? '', s.doc ? docToText(s.doc) : '', ...s.captions.map(c => c.text)].join('\n').toLowerCase();
 
-export function Library({ sessions, jobs }: { sessions: Session[]; jobs: Record<string, NoteJob> }) {
+export function Library({ sessions, jobs, groups: saved = [] }: { sessions: Session[]; jobs: Record<string, NoteJob>; groups?: Group[] }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('All');
   const searchId = useId();
@@ -32,7 +33,8 @@ export function Library({ sessions, jobs }: { sessions: Session[]; jobs: Record<
 
   const count = shown.length === sessions.length ? sessions.length + (sessions.length === 1 ? ' session' : ' sessions')
     : shown.length + ' of ' + sessions.length + ' sessions';
-  return <Page title="Notes" className="library" eyebrow={<p role="status">{count}</p>}>
+  return <Page title="Notes" className="library" eyebrow={<p role="status">{count}</p>}
+    actions={<Button kind="secondary" size="sm" icon="plus" href="/app/group/new">New group</Button>}>
     <div className="library-tools">
       <label className="search" htmlFor={searchId}>
         <Icon name="search" size={20} />
@@ -42,6 +44,7 @@ export function Library({ sessions, jobs }: { sessions: Session[]; jobs: Record<
       </label>
       <Choice label="Filter by mode" values={['All', ...modes] as Filter[]} selected={filter} onChange={setFilter} classes={modeClasses} />
     </div>
+    {!q && filter === 'All' && <GroupList groups={saved} sessions={sessions} />}
     {!shown.length && <div className="empty small">
       <p className="empty-title">Nothing matches{q ? ' “' + query.trim() + '”' : ''}</p>
       <Button kind="secondary" size="sm" onClick={() => { setQuery(''); setFilter('All'); }}>Clear search</Button>

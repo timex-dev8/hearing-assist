@@ -1,4 +1,4 @@
-import type { DocNode, Notes, Session } from '../types';
+import type { DocNode, Group, Notes, Session } from '../types';
 import type { Preferences } from '../settings/caption-style';
 import type { Progress } from '../study/cards';
 
@@ -20,6 +20,9 @@ export interface Store {
   /** The sessions the student chose to study. Cards are made only from these. */
   loadDecks(): Promise<string[]>;
   saveDecks(ids: string[]): Promise<void>;
-  /** Ask for durable storage so the browser doesn't clear sessions when space is low. */
-  keep(): void;
+  /** Groups of sessions the student made in Notes. */
+  loadGroups(): Promise<Group[]>;
+  saveGroups(groups: Group[]): Promise<void>;
+  /** Ask the browser not to clear sessions on its own. False means it may still do so. */
+  keep(): Promise<boolean>;
 }

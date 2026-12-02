@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createStore, set } from 'idb-keyval';
 import { localStore } from '../src/storage/local';
 import { defaults } from '../src/settings/caption-style';
+import { makeBackup, restoreBackup } from '../src/storage/backup';
 import type { Notes, Session } from '../src/types';
 
 const store = localStore();
@@ -62,4 +63,22 @@ test('the topics chosen for Study are kept, and none are chosen at first', async
   assert.deepEqual(await store.loadDecks(), []);
   await store.saveDecks(['a', 'b']);
   assert.deepEqual(await store.loadDecks(), ['a', 'b']);
+});
+
+test('a backup brings back cleared sessions and groups, and never overwrites what is already here', async () => {
+  await store.save(session('lost', 1, { notes, doc }));
+  await store.save(session('here', 2));
+  const group = { id: 'g', name: 'Biology', sessionIds: ['lost', 'here'], createdAt: 1 };
+  await store.saveGroups([group]);
+  const { text, count } = await makeBackup(store);
+  assert.equal(count, 2);
+  await store.remove('lost');
+  await store.saveGroups([]);
+  await store.save(session('here', 2, { title: 'Renamed since' }));
+  assert.equal(await restoreBackup(store, text), 1);
+  const list = await store.list();
+  assert.deepEqual(list.find(s => s.id === 'lost')?.doc, doc);
+  assert.equal(list.find(s => s.id === 'here')?.title, 'Renamed since');
+  assert.deepEqual(await store.loadGroups(), [group]);
+  for (const bad of ['nope', '{}', '{"app":"clarity","sessions":[{"id":1}]}']) await assert.rejects(restoreBackup(store, bad), /isn’t a Clarity backup/);
 });

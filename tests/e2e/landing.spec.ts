@@ -24,7 +24,6 @@ test('the hero says who it is for and what it does', async ({ page }) => {
   const does = page.getByRole('list', { name: 'What it does' });
   for (const name of ['Record', 'Mark', 'Notes']) await expect(does.getByText(name, { exact: true })).toBeVisible();
   await expect(page.getByText('Live captions in the room, then notes linked to the moment each point was said.')).toBeVisible();
-  await expect(page.getByText('Safari and Chrome. No account, no meeting bot.')).toBeVisible();
 });
 
 test('the demo’s note times are moments from this lecture: in order, just before the card’s clock', async ({ page }) => {

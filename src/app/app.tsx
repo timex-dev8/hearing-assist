@@ -7,12 +7,14 @@ import { Library } from './library';
 import { Capture } from './capture';
 import { SessionScreen } from './session';
 import { Study } from './study';
+import { GroupEditor, GroupScreen } from './groups';
 import { CaptionSettings, Settings } from './settings';
 import { store } from '../storage';
 import { useNotes } from '../ai/use-notes';
+import { makeCards } from '../ai/client';
 import { cardsFrom, dueCards, review, topicsFrom, type Progress } from '../study/cards';
 import { asMode } from '../notes/modes';
-import type { Session } from '../types';
+import type { Group, Session } from '../types';
 
 export default function AppRoot() {
   const [, navigate] = useLocation();
@@ -20,6 +22,7 @@ export default function AppRoot() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [progress, setProgress] = useState<Progress>({});
   const [decks, setDecks] = useState<string[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [auto, setAuto] = useState('');
   const replace = (s: Session) => setSessions(prev => [s, ...prev.filter(x => x.id !== s.id)].sort((a, b) => b.startedAt - a.startedAt));
@@ -28,11 +31,15 @@ export default function AppRoot() {
   async function load() {
     setStatus('loading');
     try {
-      const [list, saved, chosen] = await Promise.all([store.list(), store.loadProgress(), store.loadDecks().catch(() => [])]);
+      const [list, saved, chosen, kept] = await Promise.all([store.list(), store.loadProgress(), store.loadDecks().catch(() => []),
+        store.loadGroups().catch(() => [] as Group[])]);
       setDecks(chosen);
+      setGroups(kept);
       setSessions(list.map(s => ({ ...s, mode: asMode(s.mode) })));
       setProgress(saved);
       setStatus('ready');
+      // Asked on every open, not only after a save: browsers often say no at first and yes once the app is used more.
+      if (list.length) void store.keep();
     } catch { setStatus('error'); }
   }
   useEffect(() => { void load(); }, []);
@@ -42,9 +49,19 @@ export default function AppRoot() {
   // Cards are made only from the sessions chosen in Study, never in the background.
   const cards = useMemo(() => cardsFrom(sessions, decks), [sessions, decks]);
   const topics = useMemo(() => topicsFrom(sessions), [sessions]);
-  function chooseDecks(ids: string[]) {
+  /** Makes cards for the picked sessions that have none, one at a time, keeping each as it arrives, then saves the choice. */
+  async function chooseDecks(ids: string[]) {
+    for (const { id } of topics.filter(t => ids.includes(t.id) && !t.count)) {
+      const made = await makeCards(sessions.find(s => s.id === id)!);
+      const now = (await store.list()).find(s => s.id === id); // it may have been edited or deleted meanwhile
+      if (now?.allowAI) await persist({ ...now, cards: made });
+    }
     setDecks(ids);
     void store.saveDecks(ids).catch(() => {});
+  }
+  function saveGroups(next: Group[]) {
+    setGroups(next);
+    void store.saveGroups(next).catch(() => {});
   }
   const dueList = dueCards(cards, progress);
   const due = dueList.length;
@@ -52,7 +69,7 @@ export default function AppRoot() {
 
   async function persist(session: Session) {
     await store.save(session);
-    store.keep();
+    void store.keep();
     replace(session);
   }
   async function remove(id: string) {
@@ -83,7 +100,25 @@ export default function AppRoot() {
   return <Shell due={due}>
     <Switch>
       <Route path="/app"><Home sessions={sessions} due={due} dueFrom={dueFrom} cards={cards.length} topics={topics.length} /></Route>
-      <Route path="/app/notes"><Library sessions={sessions} jobs={jobs} /></Route>
+      <Route path="/app/notes"><Library sessions={sessions} jobs={jobs} groups={groups} /></Route>
+      <Route path="/app/group/new"><GroupEditor sessions={sessions} onCancel={() => navigate('/app/notes')}
+        onSave={(name, ids) => {
+          const group: Group = { id: crypto.randomUUID(), name, sessionIds: ids, createdAt: Date.now() };
+          saveGroups([group, ...groups]);
+          navigate('/app/group/' + group.id, { replace: true });
+        }} /></Route>
+      <Route path="/app/group/:id/edit">{({ id }) => {
+        const group = groups.find(g => g.id === id);
+        if (!group) return <Redirect to="/app/notes" replace />;
+        return <GroupEditor key={id} group={group} sessions={sessions} onCancel={() => navigate('/app/group/' + id)}
+          onSave={(name, ids) => { saveGroups(groups.map(g => g.id === id ? { ...g, name, sessionIds: ids } : g)); navigate('/app/group/' + id, { replace: true }); }} />;
+      }}</Route>
+      <Route path="/app/group/:id">{({ id }) => {
+        const group = groups.find(g => g.id === id);
+        if (!group) return <Redirect to="/app/notes" replace />;
+        return <GroupScreen key={id} group={group} sessions={sessions}
+          onDelete={() => { saveGroups(groups.filter(g => g.id !== id)); navigate('/app/notes', { replace: true }); }} />;
+      }}</Route>
       <Route path="/app/new"><Capture initialMode={asMode(new URLSearchParams(search).get('mode') ?? 'Lecture')}
         onExit={() => navigate('/app', { replace: true })}
         onSave={async s => {
@@ -102,7 +137,7 @@ export default function AppRoot() {
           generate={generate} onUpdate={persist} onDelete={() => remove(session.id)} />;
       }}</Route>
       <Route path="/app/study"><Study cards={cards} topics={topics} chosen={decks} onChoose={chooseDecks} progress={progress} onGrade={grade} /></Route>
-      <Route path="/app/settings"><Settings /></Route>
+      <Route path="/app/settings"><Settings onRestored={load} /></Route>
       <Route path="/app/settings/captions"><CaptionSettings /></Route>
       <Route><Redirect to="/app" replace /></Route>
     </Switch>

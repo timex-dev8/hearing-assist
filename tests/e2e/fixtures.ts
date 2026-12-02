@@ -43,10 +43,11 @@ export async function seed(page: Page, sessions: object[] = [lecture, meeting, t
   await expect(page.getByText((sessions[0] as any).title).first()).toBeVisible();
 }
 
-/** Study makes cards only from the sessions the student picks: pick them all and start. */
+/** Study makes cards only from the sessions the student picks: pick every one that has cards and start. */
 export async function chooseTopics(page: Page) {
   await page.goto('/app/study');
-  await page.getByRole('button', { name: 'Select all' }).click();
+  await expect(page.getByRole('checkbox').first()).toBeVisible();
+  for (const box of await page.getByRole('checkbox', { name: /\d+ cards?$/ }).all()) await box.check();
   await page.getByRole('button', { name: /^Study \d+ cards?$/ }).click();
   await expect(page.locator('.flashcard')).toBeVisible();
 }

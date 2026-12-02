@@ -670,3 +670,28 @@
 .fullscreen .transcript li .cap-time { font-size: 1rem; margin-top: 0.5rem; }
 .transcript-bar { display: flex; justify-content: flex-end; margin: -0.5rem 0 0.25rem; }
 .doc-note .full-btn { color: var(--ink-2); }
+
+/* Notes: groups of sessions, and their combined notes */
+.group-icon { width: 2rem; height: 2rem; place-items: center; margin-top: 0; border-radius: 10px; background: var(--bg); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+.group-row { align-items: center; }
+.group-form { display: grid; gap: 1.5rem; }
+.group-form .field { max-width: 28rem; }
+.group-form legend.field-label { margin-bottom: 0.5rem; }
+.group-contents { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.group-chip { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0.25rem 0.875rem 0.25rem 0.375rem; border-radius: 999px;
+  background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 0.875rem; font-weight: 550; text-decoration: none;
+  transition: background-color var(--t-fast) var(--ease); }
+.group-chip span { display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--bg); color: var(--ink-3); font-size: 0.75rem; }
+@media (hover: hover) and (pointer: fine) { .group-chip:hover { background: var(--bg); } }
+.group-doc { padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: var(--r-card); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.group-doc > h2:first-child { margin-top: 0; }
+.group-doc hr { margin-block: 2.5rem; border: 0; border-top: 1px solid var(--line-strong); }
+@media print {
+  .group-contents { display: none !important; }
+  .group-doc { padding: 0; box-shadow: none; background: none; }
+}
+
+/* Settings: backup */
+.backup { display: grid; gap: 0.75rem; min-width: 0; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.backup .meta:empty { display: none; }

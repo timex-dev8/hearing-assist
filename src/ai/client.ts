@@ -1,4 +1,4 @@
-import type { Answer, Notes, Session } from '../types';
+import type { Answer, NoteItem, Notes, Session } from '../types';
 import { MISSED } from '../capture/use-capture';
 import type { Detail } from '../../shared/modes';
 
@@ -22,16 +22,16 @@ type Failure = { status?: number; daily?: boolean; retryAfter?: number };
 const MAX_WAITS = 2;        // a free tier that stays busy longer than this is reported
 const MAX_WAIT_S = 120;
 
+type Patience = { onWait?: (seconds: number) => void; sleep?: (ms: number) => Promise<unknown> };
 /**
- * One notes request per tap: a failure is shown with its reason, and the student taps Try again if they want,
+ * One request per tap: a failure is shown with its reason, and the student taps Try again if they want,
  * since every try costs AI credits. The one exception is a busy free tier (Google's per-minute limit): a refused
  * request isn't billed, so it is waited out, up to twice, with `onWait` telling the screen how many seconds.
  * A used-up daily allowance is reported straight away, since waiting wouldn't help.
  */
-export async function makeNotes(s: Session, { detail = 'medium', onWait, sleep = (ms: number) => new Promise(r => setTimeout(r, ms)) }:
-  { detail?: Detail; onWait?: (seconds: number) => void; sleep?: (ms: number) => Promise<unknown> } = {}): Promise<Notes> {
+async function patiently<T>(send: () => Promise<T>, { onWait, sleep = ms => new Promise(r => setTimeout(r, ms)) }: Patience): Promise<T> {
   for (let waits = 0; ; waits++) {
-    try { return await request<Notes>('notes', s, { detail }); }
+    try { return await send(); }
     catch (error) {
       const { status, daily, retryAfter } = error as Failure;
       if (status !== 429 || daily || waits >= MAX_WAITS) throw error;
@@ -41,4 +41,7 @@ export async function makeNotes(s: Session, { detail = 'medium', onWait, sleep =
     }
   }
 }
+export const makeNotes = (s: Session, { detail = 'medium', ...patience }: { detail?: Detail } & Patience = {}) =>
+  patiently(() => request<Notes>('notes', s, { detail }), patience);
+export const makeCards = (s: Session) => patiently(() => request<{ cards: NoteItem[] }>('cards', s), {}).then(r => r.cards);
 export const ask = (s: Session, question: string) => request<Answer>('ask', s, { question });

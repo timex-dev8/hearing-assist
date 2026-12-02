@@ -4,6 +4,7 @@ import { Page } from './shell';
 import { Banner, Choice, GlassIcon, Icon, Switch, type GlassName } from '../components/ui';
 import { usePreferences } from '../settings/use-preferences';
 import { DetailChoice } from '../notes/detail-choice';
+import { BackupSection } from './backup';
 import {
   appearanceNames, colorNames, fontNames, presetNames, resolveCaption, sizeNames, sizeSteps,
   type Appearance, type Colors, type Font, type Preferences, type Preset, type Spacing,
@@ -21,7 +22,7 @@ function Note({ icon, children }: { icon: GlassName; children: ReactNode }) {
   return <div className="card settings-note"><GlassIcon name={icon} size={32} /><p>{children}</p></div>;
 }
 
-export function Settings() {
+export function Settings({ onRestored }: { onRestored: () => Promise<void> }) {
   const { prefs, update, error } = usePreferences();
   return <Page title="Settings" className="settings">
     {!!error && <Banner>{error}</Banner>}
@@ -45,6 +46,9 @@ export function Settings() {
         detail="Screen readers announce each caption once it’s finished." />
       <Switch checked={prefs.flash} onChange={flash => update({ flash })} title="Flash when the microphone stops"
         detail="One short flash if captions stop on their own. A red message always appears too." />
+    </Section>
+    <Section title="Your notes" hint="A backup file brings everything back if the browser clears its data, or on another device." plain>
+      <BackupSection onRestored={onRestored} />
     </Section>
     <Section title="Privacy" plain>
       <Note icon="lock">While captions are on, audio goes to Google Gemini to turn speech into text and isn’t kept. Notes and answers also use Gemini, only for sessions where you allow it. Sessions are saved in this browser on this device and don’t sync yet.</Note>

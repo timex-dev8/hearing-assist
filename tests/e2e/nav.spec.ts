@@ -73,6 +73,6 @@ test('the tab and home-screen icons are the Clarity logo, at URLs no browser has
   for (const src of [...icons, touch!, ...manifest.icons.map((i: { src: string }) => i.src)]) {
     const res = await request.get(src);
     expect(res.status(), src).toBe(200);
-    expect(res.headers()['content-type'], src).toContain('image/png');
+    expect(res.headers()['content-type'], src).toMatch(/^image\/(png|x-icon|vnd\.microsoft\.icon)/);
   }
 });

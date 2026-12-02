@@ -127,7 +127,6 @@ export function Landing() {
               <Link href="/app" className="l-btn lg">Open the app</Link>
               <a href="#how" className="l-text-btn">See how it works</a>
             </div>
-            <p className="l-fine">Safari and Chrome. No account, no meeting bot.</p>
           </div>
           <HeroDemo />
         </div>

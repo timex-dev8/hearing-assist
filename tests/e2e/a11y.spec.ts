@@ -64,7 +64,7 @@ test('every app screen and sheet passes axe in light, dark and more contrast', a
   problems.push(...await scan(page, 'new session'));
   await open(page, '/app/study');
   problems.push(...await scan(page, 'study, choose topics'));
-  await page.getByRole('button', { name: 'Select all' }).click();
+  await page.getByRole('checkbox', { name: /Cell Biology/ }).check();
   await page.getByRole('button', { name: /^Study \d+ cards?$/ }).click();
   problems.push(...await scan(page, 'study, front'));
   await page.getByRole('button', { name: /Show/ }).click();

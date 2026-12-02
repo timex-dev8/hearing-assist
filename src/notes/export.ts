@@ -25,3 +25,6 @@ export async function downloadDocx(doc: DocNode, title: string) {
 export function downloadText(text: string, title: string) {
   download(new Blob([text], { type: 'text/plain;charset=utf-8' }), fileName(title, 'txt'));
 }
+export function downloadBackup(text: string) {
+  download(new Blob([text], { type: 'application/json' }), 'Clarity backup ' + new Date().toISOString().slice(0, 10) + '.json');
+}

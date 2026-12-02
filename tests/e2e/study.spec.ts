@@ -98,3 +98,36 @@ test('under Reduce Motion the next card appears in place', async ({ page }) => {
   const transforms = await page.locator('.flashcard').evaluate(el => el.getAnimations().flatMap(a => (a.effect as KeyframeEffect).getKeyframes().map(f => (f as any).transform)).filter(Boolean));
   expect(transforms).toEqual([]);
 });
+
+test('a session with no cards gets them from its transcript when picked; a failure says why; AI-off sessions can’t be picked', async ({ page }) => {
+  let fail = true;
+  await page.route('**/api/cards', route => fail ? route.fulfill({ status: 503, json: { error: 'Google’s AI is overloaded right now.' } })
+    : route.fulfill({ json: { cards: [{ text: 'When is the write-up due?', detail: 'Friday.', quote: '' }] } }));
+  await seed(page);
+  await page.goto('/app/study');
+  await expect(page.getByRole('checkbox', { name: /Capstone pitch/ })).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Lab group/ }).check();
+  await page.getByRole('button', { name: 'Create cards' }).click();
+  await expect(page.getByRole('alert')).toContainText('overloaded');
+  fail = false;
+  await page.getByRole('button', { name: 'Create cards' }).click();
+  await expect(page.locator('.card-front')).toHaveText('When is the write-up due?');
+  await page.reload();
+  await expect(page.locator('.card-front')).toHaveText('When is the write-up due?');
+});
+
+test('a backup downloaded in Settings brings back sessions the browser cleared', async ({ page }) => {
+  await seed(page);
+  await page.goto('/app/settings');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
+  const path = await file.path();
+  await page.evaluate(() => new Promise<void>(ok => {
+    const r = indexedDB.open('hearing-assist');
+    r.onsuccess = () => { const tx = r.result.transaction('sessions', 'readwrite'); tx.objectStore('sessions').clear(); tx.oncomplete = () => ok(); };
+  }));
+  await page.reload();
+  await page.locator('input[type=file]').setInputFiles(path);
+  await expect(page.getByText('3 sessions restored.')).toBeVisible();
+  await page.goto('/app/notes');
+  await expect(page.getByText('Cell Biology')).toBeVisible();
+});

@@ -1,7 +1,7 @@
 import { createStore, del, entries, get, set } from 'idb-keyval';
 import { defaults, legacySize, type Preferences } from '../settings/caption-style';
 import type { Store } from './store';
-import type { Session } from '../types';
+import type { Group, Session } from '../types';
 
 /** Sessions, preferences and study progress in this browser's IndexedDB. */
 export function localStore(): Store {
@@ -33,6 +33,10 @@ export function localStore(): Store {
     saveProgress: progress => set('progress', progress, study),
     loadDecks: async () => (await get<string[]>('decks', study)) ?? [],
     saveDecks: ids => set('decks', ids, study),
-    keep() { void navigator.storage?.persist?.().catch(() => false); },
+    loadGroups: async () => (await get<Group[]>('groups', study)) ?? [],
+    saveGroups: groups => set('groups', groups, study),
+    async keep() {
+      try { return await navigator.storage.persisted() || await navigator.storage.persist(); } catch { return false; }
+    },
   };
 }
