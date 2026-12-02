@@ -8,11 +8,17 @@ import type { Progress } from '../study/cards';
  */
 export interface Store {
   list(): Promise<Session[]>;
-  save(session: Session): Promise<void>;
+  /** With `change`, only those fields are written over the saved copy, so a tab left open can't undo newer work from
+   *  another tab. Returns the session as saved. */
+  save(session: Session, change?: Partial<Session>): Promise<Session>;
   remove(id: string): Promise<void>;
   /** Attach finished notes to a session that still exists and still allows AI. The doc is set only if the
    *  student hasn't edited theirs, unless replaceDoc. Returns the updated session, or undefined. */
   attachNotes(id: string, notes: Notes, doc: DocNode, options?: { replaceDoc?: boolean }): Promise<Session | undefined>;
+  /** A recording still in progress, kept until it is saved or discarded. */
+  saveDraft(session: Session): Promise<void>;
+  listDrafts(): Promise<Session[]>;
+  dropDraft(id: string): Promise<void>;
   loadPreferences(): Promise<Preferences>;
   savePreferences(prefs: Preferences): Promise<void>;
   loadProgress(): Promise<Progress>;

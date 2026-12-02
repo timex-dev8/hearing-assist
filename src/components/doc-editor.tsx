@@ -88,6 +88,14 @@ export default function DocEditor({ doc, label, onChange, onSource }: {
   }
   // Save what was typed if the student leaves within the debounce window.
   useEffect(() => () => { if (editor) flush(editor.getJSON() as DocNode); }, [editor]);
+  // Closing or leaving the tab saves it too.
+  useEffect(() => {
+    const leaving = () => { if (editor && document.visibilityState === 'hidden') flush(editor.getJSON() as DocNode); };
+    const closing = () => { if (editor) flush(editor.getJSON() as DocNode); };
+    document.addEventListener('visibilitychange', leaving);
+    window.addEventListener('pagehide', closing);
+    return () => { document.removeEventListener('visibilitychange', leaving); window.removeEventListener('pagehide', closing); };
+  }); // every render, so the save uses the current onChange
   function source(target: EventTarget) {
     const el = (target as HTMLElement).closest?.('[data-source]') as HTMLElement | null;
     if (!el) return false;

@@ -7,13 +7,18 @@ import { cueFlags, flagged } from '../capture/cues';
 import { usePreferences } from '../settings/use-preferences';
 import { presetNames, type Preset } from '../settings/caption-style';
 import { modeClasses, modeIcons, modeInfo, modes, type Mode } from '../notes/modes';
-import type { Session } from '../types';
+import type { Caption, Session } from '../types';
+import { store } from '../storage';
+import { holdDraft } from '../storage/drafts';
 import { DetailChoice } from '../notes/detail-choice';
 
 const quickStyles: Preset[] = ['default', 'large', 'contrast', 'classic'];
 const MARK_SPAN = 12_000;
 
-export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; onExit: () => void; onSave: (session: Session) => Promise<void> }) {
+/** `onLeft`: the screen closed without Save or Discard (say, the Back button); what was captured is in a draft. */
+export function Capture({ initialMode, onExit, onSave, onLeft }: {
+  initialMode: Mode; onExit: () => void; onSave: (session: Session) => Promise<void>; onLeft: () => void;
+}) {
   const cap = useCapture();
   const { prefs, update } = usePreferences();
   const [consent, setConsent] = useState(false);
@@ -80,6 +85,45 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
   }, [cap.phase]);
   useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(''), 2200); return () => clearTimeout(t); }, [said]);
 
+  const build = (final: Caption[], durationMs: number): Session => {
+    const date = cap.startedAt.current;
+    return { id: String(date), startedAt: date, durationMs, mode, allowAI, captions: final, marks, flags: [...new Set(flags)].sort((a, b) => a - b),
+      title: title.trim() || mode + ' · ' + new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) };
+  };
+  // Until it is saved or discarded, the recording is also kept in the browser's database every few seconds,
+  // so a crash, a closed tab or the Back button doesn't lose the class.
+  const finished = useRef(false);
+  const written = useRef('');
+  const keepDraft = useRef(async () => {});
+  keepDraft.current = async () => {
+    if (finished.current || !spoken.length) return;
+    const state = captions.length + '|' + marks.length + '|' + captions.at(-1)?.text;
+    if (state === written.current) return;
+    written.current = state;
+    try { await store.saveDraft(build(captions, cap.position())); } catch { written.current = ''; }
+  };
+  const left = useRef(onLeft);
+  left.current = onLeft;
+  useEffect(() => {
+    if (!capturing) return;
+    const release = holdDraft(String(cap.startedAt.current));
+    const write = () => void keepDraft.current();
+    const timer = setInterval(write, 2000);
+    document.addEventListener('visibilitychange', write);
+    window.addEventListener('pagehide', write);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', write);
+      window.removeEventListener('pagehide', write);
+      void keepDraft.current().then(() => { release(); if (!finished.current) left.current(); });
+    };
+  }, [capturing]);
+  /** Saved or discarded: the draft isn't needed. One left behind by a failure here is dropped on the next open if the session was saved. */
+  function endDraft() {
+    finished.current = true;
+    return store.dropDraft(String(cap.startedAt.current)).catch(() => {});
+  }
+
   function stop() { userStopped.current = true; void cap.stop(); }
   function leave() {
     if (lock.current) return;
@@ -95,14 +139,15 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
   async function save() {
     if (!stopped || !(spoken.length || cap.pending) || lock.current) return;
     lock.current = true; setSaving(true); setSaveError('');
-    const date = cap.startedAt.current;
     try {
       // Captions still on their way get up to 5 s; then saving goes ahead with what arrived.
       const final = await cap.settle(5000);
       if (!final.some(c => c.text !== MISSED)) { setSaveError('No speech was captured, so there’s nothing to save.'); lock.current = false; setSaving(false); return; }
-      await onSave({ id: String(date), startedAt: date, durationMs: cap.elapsed, mode, allowAI, captions: final, marks, flags: [...new Set(flags)].sort((a, b) => a - b),
-        title: title.trim() || mode + ' · ' + new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
+      finished.current = true; // before onSave, which closes this screen
+      await onSave(build(final, cap.elapsed));
+      await endDraft();
     } catch {
+      finished.current = false;
       setSaveError('Couldn’t save in this browser. Your captions are still here. Try again.');
       lock.current = false; setSaving(false);
     }
@@ -194,7 +239,7 @@ export function Capture({ initialMode, onExit, onSave }: { initialMode: Mode; on
         ...(spoken.length || cap.pending ? [{ label: saving ? 'Saving…' : 'Save session', disabled: saving,
           detail: cap.pending ? 'Finishing ' + cap.pending + (cap.pending === 1 ? ' caption…' : ' captions…') : undefined,
           onSelect: () => { setLeaving(false); void save(); } }] : []),
-        { label: 'Discard captions', destructive: true, onSelect: () => { setLeaving(false); onExit(); } },
+        { label: 'Discard captions', destructive: true, onSelect: () => { setLeaving(false); void endDraft(); onExit(); } },
       ]} />
   </div>;
 }

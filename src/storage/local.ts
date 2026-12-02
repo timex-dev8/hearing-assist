@@ -1,27 +1,42 @@
-import { createStore, del, entries, get, set } from 'idb-keyval';
+import { del, entries, get, set, update } from 'idb-keyval';
+import { steadyStore } from './database';
+import { noteEdit, unsavedEdits } from './journal';
 import { defaults, legacySize, type Preferences } from '../settings/caption-style';
 import type { Store } from './store';
 import type { Group, Session } from '../types';
 
 /** Sessions, preferences and study progress in this browser's IndexedDB. */
 export function localStore(): Store {
-  const sessions = createStore('hearing-assist', 'sessions');
-  const preferences = createStore('hearing-assist-preferences', 'preferences');
-  const study = createStore('hearing-assist-study', 'progress');
+  const sessions = steadyStore('hearing-assist', 'sessions');
+  const preferences = steadyStore('hearing-assist-preferences', 'preferences');
+  const study = steadyStore('hearing-assist-study', 'progress');
   return {
     async list() {
+      for (const { id, change, waiting, done } of unsavedEdits()) {
+        if (await get(id, sessions)) await update<Session>(id, current => waiting() ? { ...current!, ...change } : current!, sessions);
+        done();
+      }
       const rows = await entries<string, Session>(sessions);
       return rows.map(([, s]) => s).sort((a, b) => b.startedAt - a.startedAt);
     },
-    save: session => set(session.id, session, sessions),
+    async save(session, change) {
+      const done = change && noteEdit(session.id, change);
+      let saved = session;
+      await update<Session>(session.id, current => saved = current && change ? { ...current, ...change } : session, sessions);
+      done?.();
+      return saved;
+    },
     remove: id => del(id, sessions),
     async attachNotes(id, notes, doc, { replaceDoc = false } = {}) {
-      const current = await get<Session>(id, sessions);
-      if (!current?.allowAI) return undefined;
-      const next: Session = { ...current, notes, ...(replaceDoc || !current.doc || !current.docEditedAt ? { doc, docEditedAt: undefined } : {}) };
-      await set(id, next, sessions);
+      if (!(await get<Session>(id, sessions))?.allowAI) return undefined;
+      let next: Session | undefined;
+      // Read and written in one step, so an edit saved at the same moment isn't lost.
+      await update<Session>(id, current => next = { ...current!, notes, ...(replaceDoc || !current!.doc || !current!.docEditedAt ? { doc, docEditedAt: undefined } : {}) }, sessions);
       return next;
     },
+    saveDraft: session => set('draft:' + session.id, session, study),
+    listDrafts: async () => (await entries<string, Session>(study)).filter(([key]) => key.startsWith('draft:')).map(([, s]) => s),
+    dropDraft: id => del('draft:' + id, study),
     async loadPreferences(): Promise<Preferences> {
       const saved = await get<Partial<Preferences>>('prefs', preferences);
       if (saved) return { ...defaults, ...saved };

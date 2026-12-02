@@ -5,6 +5,8 @@ import { createStore, set } from 'idb-keyval';
 import { localStore } from '../src/storage/local';
 import { defaults } from '../src/settings/caption-style';
 import { makeBackup, restoreBackup } from '../src/storage/backup';
+import { recoverDrafts } from '../src/storage/drafts';
+import { noteEdit } from '../src/storage/journal';
 import type { Notes, Session } from '../src/types';
 
 const store = localStore();
@@ -81,4 +83,60 @@ test('a backup brings back cleared sessions and groups, and never overwrites wha
   assert.equal(list.find(s => s.id === 'here')?.title, 'Renamed since');
   assert.deepEqual(await store.loadGroups(), [group]);
   for (const bad of ['nope', '{}', '{"app":"clarity","sessions":[{"id":1}]}']) await assert.rejects(restoreBackup(store, bad), /isn’t a Clarity backup/);
+  await store.remove('lost'); await store.remove('here');
+});
+
+test('a tab with an old copy saves only what it changed', async () => {
+  const old = session('shared', 1);
+  await store.save(old);
+  await store.save({ ...old, doc }, { doc }); // another tab
+  const saved = await store.save({ ...old, title: 'Renamed' }, { title: 'Renamed' });
+  assert.deepEqual([saved.title, saved.doc], ['Renamed', doc]);
+  await store.remove('shared');
+});
+
+test('a dropped database connection is opened again instead of failing every save', async () => {
+  const opened: IDBDatabase[] = [];
+  const open = indexedDB.open.bind(indexedDB);
+  indexedDB.open = (...args) => { const r = open(...args); r.addEventListener('success', () => opened.push(r.result)); return r; };
+  try {
+    const fresh = localStore();
+    await fresh.save(session('one', 1));
+    opened[0].close(); // Safari does this without telling the page
+    await fresh.save(session('two', 2));
+    assert.deepEqual((await fresh.list()).map(s => s.id), ['two', 'one']);
+    assert.equal(opened.length, 2);
+    await fresh.remove('one'); await fresh.remove('two');
+  } finally { indexedDB.open = open; }
+});
+
+test('a recording left without saving becomes a session, once, and never replaces a saved one', async () => {
+  await store.saveDraft(session('crashed', 1));
+  await store.save(session('kept', 2, { title: 'Edited' }));
+  await store.saveDraft(session('kept', 2));
+  assert.equal(await recoverDrafts(store), 1);
+  assert.deepEqual((await store.list()).map(s => s.title), ['Edited', 'crashed']);
+  assert.deepEqual(await store.listDrafts(), []);
+  assert.equal(await recoverDrafts(store), 0);
+  await store.remove('crashed'); await store.remove('kept');
+});
+
+test('edits a closing tab never got into the database are applied next time, in order, even after another tab saved', async () => {
+  const kept = new Map<string, string>();
+  const fake = new Proxy({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } },
+    { ownKeys: () => [...kept.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: true, writable: true });
+  try {
+    const s = session('edited', 1);
+    await store.save(s);
+    noteEdit('edited', { title: 'First' }); noteEdit('edited', { title: 'Second', doc }); // the tab died here
+    noteEdit('gone', { title: 'Deleted session' });
+    await store.save({ ...s, mode: 'Meeting' }, { mode: 'Meeting' });
+    const [after] = await store.list();
+    assert.deepEqual([after.title, after.mode, after.doc], ['Second', 'Meeting', doc]);
+    assert.equal(kept.size, 0);
+    assert.equal((await store.list()).length, 1, 'a deleted session is not brought back');
+    await store.remove('edited');
+  } finally { if (real) Object.defineProperty(globalThis, 'localStorage', real); else delete (globalThis as any).localStorage; }
 });
