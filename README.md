@@ -1,14 +1,16 @@
 # Clarity
 
-Live captions for lectures and meetings, made for phones. Start with everyone's consent, read speech as it is transcribed, then save the transcript in your browser. Optional AI notes and questions are always backed by an exact quote from the transcript.
+Live captions for lectures and meetings, made for phones. Start with everyone's consent, read speech as it is transcribed, then save the transcript in your browser. Optional AI notes are written from the transcript, and answers to your questions come with an exact quote from it.
 
-It's a React website (Vite + TypeScript) with three small serverless functions on Vercel that call Google Gemini.
+It's a React website (Vite + TypeScript) with five small serverless functions on Vercel that call Google Gemini.
 
 ## How it works
 
 - **Captions:** the page streams the microphone to Gemini Live (`gemini-3.5-transcribe-live`) in 100 ms frames, so words show while someone is still talking and settle into a finished line at each pause. `/api/live-token` hands the browser a one-session token; the API key stays on the server. If Live can't be reached, the page falls back to 3–5 second clips sent to `/api/transcribe`.
-- **Notebook:** sessions and the caption size are saved in the browser (IndexedDB). Nothing is stored on the server, and sessions don't sync between devices.
-- **Notes and Ask:** `/api/notes` and `/api/ask` send the transcript to Gemini. The server keeps only notes and answers whose quote appears word for word in the transcript.
+- **Notebook:** sessions and settings are saved in the browser (IndexedDB). Nothing is stored on the server, and sessions don't sync between devices. A recording is kept as a draft while it runs, so closing the tab doesn't lose it. Settings can download and restore a backup file.
+- **Groups:** put sessions together, for example one course, and read or export their notes as one document.
+- **Study:** pick sessions to review as flashcards. Cards come from the notes, or `/api/cards` writes them from the transcript.
+- **Notes and Ask:** `/api/notes` and `/api/ask` send the transcript to Gemini. Notes come in Low, Medium or High detail. An answer's quote is shown only if it appears in the transcript.
 
 ## Run it on your laptop
 
